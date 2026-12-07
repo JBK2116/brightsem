@@ -1,0 +1,71 @@
+[project]
+name = "brightsem"
+description = "The backend component of the Brightsem application."
+version = "0.1.0"
+authors = [{ name = "JBK2116", email = "jovani.badinga7@gmail.com" }]
+requires-python = ">=3.15"
+dependencies = ["fastapi[standard]>=0.165.2"]
+readme = { file = "README.md", content-type = "text/markdown" }
+
+[dependency-groups]
+dev = ["ruff>=0.17.6", "ty>=1.2.0"]
+
+[tool.ty.environment]
+python-version = "3.15"
+
+[tool.ty.src]
+exclude = [".venv", "build", "dist"]
+include = ["src", "tests"]
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+unsound-assignment = "error"
+unsound-return = "error"
+unsound-yield = "error"
+unused-ignore-comment = "error"
+redundant-cast = "error"
+possibly-unresolved-reference = "warn"
+unsupported-dynamic-base = "warn"
+
+possibly-missing-attribute = "warn"
+possibly-missing-import = "warn"
+division-by-zero = "warn"
+
+[[tool.ty.overrides]]
+include = ["tests/**"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "warn"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "W",    # pycodestyle
+    "F",    # pyflakes
+    "I",    # isort
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # bugbear
+    "SIM",  # simplify
+    "C4",   # comprehensions
+    "RET",  # return consistency
+    "PT",   # pytest style
+    "PERF", # perf anti-patterns
+    "TC",   # type-checking-only imports
+    "S",    # security (bandit)
+    "ANN",  # require annotations 
+    "RUF",  # ruff-specific
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN", "S101"] # allow untyped tests and assert
+
+[tool.ruff.format]
+quote-style = "double"
+docstring-code-format = true
