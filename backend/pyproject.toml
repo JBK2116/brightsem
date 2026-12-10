@@ -26,7 +26,7 @@ include = ["src", "tests"]
 blanket-ignore-comment = "error"
 dynamic-function-decorator-return = "error"
 missing-type-argument = "error"
-unsound-assignment = "ignore"
+unsound-assignment = "error"
 unsound-return = "error"
 unsound-yield = "error"
 unused-ignore-comment = "error"
@@ -39,9 +39,10 @@ possibly-missing-import = "warn"
 division-by-zero = "warn"
 
 [[tool.ty.overrides]]
-include = ["tests/**"]
+include = ["tests/**", "src/**/models.py", "src/config/database.py"]
 
 [tool.ty.overrides.rules]
+unsound-assignment = "ignore"
 invalid-argument-type = "warn"
 
 [tool.ruff]
