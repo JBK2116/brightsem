@@ -63,8 +63,8 @@ class BaseModel(DeclarativeBase):
     """
 
     created_at: Mapped[datetime.datetime] = mapped_column(
-        default=datetime.datetime.now(), nullable=False
+        default=datetime.datetime.now, nullable=False
     )
     updated_at: Mapped[datetime.datetime] = mapped_column(
-        default=datetime.datetime.now(), onupdate=datetime.datetime.now(), nullable=False
+        default=datetime.datetime.now, onupdate=datetime.datetime.now, nullable=False
     )
