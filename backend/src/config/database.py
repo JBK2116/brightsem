@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from functools import lru_cache
 from typing import TYPE_CHECKING, Annotated
+from uuid import UUID, uuid4
 
 from fastapi import Depends
 from sqlalchemy import create_engine
@@ -101,6 +102,7 @@ class Base(DeclarativeBase):
     Base model class for all SQLAlchemy models in the application.
     """
 
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     created_at: Mapped[datetime.datetime] = mapped_column(
         default=datetime.datetime.now, nullable=False
     )
