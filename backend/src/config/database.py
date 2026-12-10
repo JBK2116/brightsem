@@ -1,41 +1,80 @@
+from __future__ import annotations
+
 import datetime
-from typing import Annotated
-lazy from collections.abc import AsyncGenerator, Generator
+from functools import lru_cache
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import (
-    DeclarativeBase,
-    Mapped,
-    Session,
-    mapped_column,
-    sessionmaker,
-)
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from src.config.settings import get_settings
 
-settings = get_settings()
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator, Generator
 
-ASYNC_DATABASE_URL = f"postgresql+asyncpg://{settings.DB_USER}:{settings.DB_PASSWORD}@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
-SYNC_DATABASE_URL = f"postgresql+psycopg://{settings.DB_USER}:{settings.DB_PASSWORD}@{settings.DB_HOST}:{settings.DB_PORT}/{settings.DB_NAME}"
+    from sqlalchemy import Engine
+    from sqlalchemy.ext.asyncio import AsyncEngine
 
-sync_engine = create_engine(url=SYNC_DATABASE_URL)
-SessionLocal = sessionmaker(bind=sync_engine, autoflush=False, autocommit=False)
 
-async_engine = create_async_engine(url=ASYNC_DATABASE_URL)
-AsyncSessionLocal = async_sessionmaker(
-    bind=async_engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-    autoflush=False,
-)
+def _sync_database_url() -> str:
+    """
+    Constructs the synchronous database URL for SQLAlchemy.
+    """
+    s = get_settings()
+    return f"postgresql+psycopg://{s.DB_USER}:{s.DB_PASSWORD}@{s.DB_HOST}:{s.DB_PORT}/{s.DB_NAME}"
+
+
+def _async_database_url() -> str:
+    """
+    Constructs the asynchronous database URL for SQLAlchemy.
+    """
+    s = get_settings()
+    return f"postgresql+asyncpg://{s.DB_USER}:{s.DB_PASSWORD}@{s.DB_HOST}:{s.DB_PORT}/{s.DB_NAME}"
+
+
+@lru_cache
+def get_sync_engine() -> Engine:
+    """
+    Returns a synchronous SQLAlchemy engine instance.
+    """
+    return create_engine(url=_sync_database_url())
+
+
+@lru_cache
+def get_async_engine() -> AsyncEngine:
+    """
+    Returns an asynchronous SQLAlchemy engine instance.
+    """
+    return create_async_engine(url=_async_database_url())
+
+
+@lru_cache
+def get_session_local() -> sessionmaker[Session]:
+    """
+    Returns a sessionmaker for synchronous database sessions.
+    """
+    return sessionmaker(bind=get_sync_engine(), autoflush=False, autocommit=False)
+
+
+@lru_cache
+def get_async_session_local() -> async_sessionmaker[AsyncSession]:
+    """
+    Returns an async sessionmaker for asynchronous database sessions.
+    """
+    return async_sessionmaker(
+        bind=get_async_engine(),
+        class_=AsyncSession,
+        expire_on_commit=False,
+        autoflush=False,
+    )
 
 
 def get_db() -> Generator[Session]:
     """
     Yields a synchronous database connection for use.
     """
-    db = SessionLocal()
+    db = get_session_local()()
     try:
         yield db
     finally:
@@ -46,7 +85,7 @@ async def get_async_db() -> AsyncGenerator[AsyncSession]:
     """
     Yields an asynchronous database connection for use.
     """
-    db = AsyncSessionLocal()
+    db = get_async_session_local()()
     try:
         yield db
     finally:
