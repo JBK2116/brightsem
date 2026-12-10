@@ -1,10 +1,17 @@
+import datetime
 from typing import Annotated
 lazy from collections.abc import AsyncGenerator, Generator
 
 from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    Session,
+    mapped_column,
+    sessionmaker,
+)
 from src.config.settings import get_settings
 
 settings = get_settings()
@@ -48,3 +55,16 @@ async def get_async_db() -> AsyncGenerator[AsyncSession]:
 
 SyncSessionDep = Annotated[Session, Depends(get_db)]
 AsyncSessionDep = Annotated[AsyncSession, Depends(get_async_db)]
+
+
+class BaseModel(DeclarativeBase):
+    """
+    Base model class for all SQLAlchemy models in the application.
+    """
+
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        default=datetime.datetime.now(), nullable=False
+    )
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        default=datetime.datetime.now(), onupdate=datetime.datetime.now(), nullable=False
+    )
