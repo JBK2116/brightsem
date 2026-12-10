@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     DB_NAME: str
     DB_PASSWORD: str
     DB_PORT: int
+    DB_HOST: str
 
 
 @lru_cache
