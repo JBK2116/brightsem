@@ -96,7 +96,7 @@ SyncSessionDep = Annotated[Session, Depends(get_db)]
 AsyncSessionDep = Annotated[AsyncSession, Depends(get_async_db)]
 
 
-class BaseModel(DeclarativeBase):
+class Base(DeclarativeBase):
     """
     Base model class for all SQLAlchemy models in the application.
     """
