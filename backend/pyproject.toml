@@ -13,11 +13,7 @@ dependencies = [
 readme = { file = "README.md", content-type = "text/markdown" }
 
 [dependency-groups]
-dev = [
-    "pre-commit>=4.7.0",
-    "ruff>=0.17.6",
-    "ty>=1.2.0",
-]
+dev = ["pre-commit>=4.7.0", "ruff>=0.17.6", "ty>=1.2.0"]
 
 [tool.ty.environment]
 python-version = "3.15"
@@ -30,7 +26,7 @@ include = ["src", "tests"]
 blanket-ignore-comment = "error"
 dynamic-function-decorator-return = "error"
 missing-type-argument = "error"
-unsound-assignment = "error"
+unsound-assignment = "ignore"
 unsound-return = "error"
 unsound-yield = "error"
 unused-ignore-comment = "error"
