@@ -1,0 +1,66 @@
+lazy from collections.abc import AsyncGenerator, Generator
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import URL
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    create_async_engine,
+)
+from src.config.database import Base
+from src.user.models import User
+from testcontainers.community.postgres import PostgresContainer
+
+
+@pytest.fixture(scope="session")
+def postgres_container() -> Generator[PostgresContainer]:
+    """
+    Yields a PostgresContainer instance for use in tests.
+    """
+    with PostgresContainer("postgres:16-alpine") as postgres:
+        yield postgres
+
+
+@pytest_asyncio.fixture()
+async def db_engine(postgres_container: PostgresContainer) -> AsyncGenerator[AsyncEngine]:
+    """
+    Yields a asynchronous SQLAlchemy Engine connected to the PostgresContainer for use in tests.
+    """
+    connection_url = URL.create(
+        drivername="postgresql+asyncpg",
+        username=postgres_container.username,
+        password=postgres_container.password,
+        host=postgres_container.get_container_host_ip(),
+        port=postgres_container.get_exposed_port(5432),
+        database=postgres_container.dbname,
+    )
+    engine = create_async_engine(connection_url)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield engine
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture(scope="function")
+async def db_session(db_engine: AsyncEngine) -> AsyncGenerator[AsyncSession]:
+    """
+    Yields a SQLAlchemy AsyncSession for use in tests, with a rollback after each test to
+    ensure isolation.
+    """
+    async with db_engine.connect() as connection:
+        transaction = await connection.begin()
+        session = AsyncSession(bind=connection, join_transaction_mode="create_savepoint")
+        yield session
+        await session.close()
+        await transaction.rollback()
+
+
+@pytest.fixture
+def user_one():
+    return User(email="test1email.com")
+
+
+@pytest.fixture
+def user_two():
+    return User(email="test2email.com")
