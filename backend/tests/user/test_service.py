@@ -1,0 +1,102 @@
+import pytest
+from sqlalchemy import Exists, select
+from sqlalchemy.sql.functions import count
+from src.user.exceptions import UserAlreadyExistsError, UserNotFoundError
+from src.user.models import User
+lazy from sqlalchemy.ext.asyncio import AsyncSession
+lazy from src.user.service import UserService
+
+
+async def test_create_email_user(
+    db_session: AsyncSession, user_service: UserService, user_one: User
+) -> None:
+    """
+    Tests creating a user with email and password using the UserService.
+    """
+    with pytest.raises(ValueError):  # noqa: PT011
+        await user_service.create_email_user(email="", raw_password="password")  # noqa: S106 This is not a real password
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        await user_service.create_email_user(email="valid-email", raw_password="")
+
+    assert await db_session.scalar(select(count()).select_from(User)) == 0
+
+    created_user = await user_service.create_email_user(
+        email=user_one.email,
+        raw_password="securepassword",  # noqa: S106 This is not a real password
+    )
+
+    with pytest.raises(UserAlreadyExistsError):
+        await user_service.create_email_user(
+            email=created_user.email,
+            raw_password="anotherpassword",  # noqa: S106 This is not a real password
+        )
+
+    result = await db_session.scalar(select(Exists(select(User).where(User.id == created_user.id))))
+    assert result is True
+    assert created_user.email == user_one.email
+    assert await db_session.scalar(select(count()).select_from(User)) == 1
+
+
+async def test_create_google_user(
+    db_session: AsyncSession, user_service: UserService, user_one: User
+) -> None:
+    """
+    Tests creating a user with email and Google subject identifier using the UserService.
+    """
+    with pytest.raises(ValueError):  # noqa: PT011
+        await user_service.create_google_user(email="", google_sub="google-sub-id")
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        await user_service.create_google_user(email="valid-email", google_sub="")
+
+    assert await db_session.scalar(select(count()).select_from(User)) == 0
+
+    created_user = await user_service.create_google_user(
+        email=user_one.email,
+        google_sub="google-sub-id",
+    )
+
+    with pytest.raises(UserAlreadyExistsError):
+        await user_service.create_google_user(
+            email=created_user.email,
+            google_sub="another-google-sub-id",
+        )
+
+    result = await db_session.scalar(select(Exists(select(User).where(User.id == created_user.id))))
+    assert result is True
+    assert created_user.email == user_one.email
+    assert created_user.google_sub == "google-sub-id"
+    assert created_user.email_verified_at is not None
+    assert await db_session.scalar(select(count()).select_from(User)) == 1
+
+
+async def test_link_google_user(
+    db_session: AsyncSession, user_service: UserService, user_one: User
+) -> None:
+    """
+    Tests linking a Google account to an existing user using the UserService.
+    """
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        await user_service.link_google_user(email="", google_sub="google-sub-id")
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        await user_service.link_google_user(email="valid-email", google_sub="")
+
+    with pytest.raises(UserNotFoundError):
+        await user_service.link_google_user(email="invalid-fake-email", google_sub="google-sub-id")
+
+    created_user = await user_service.create_email_user(
+        email=user_one.email,
+        raw_password="securepassword",  # noqa: S106 This is not a real password
+    )
+
+    linked_user = await user_service.link_google_user(
+        email=created_user.email,
+        google_sub="google-sub-id",
+    )
+
+    assert linked_user.google_sub == "google-sub-id"
+    assert linked_user.email_verified_at is not None
+    assert await db_session.scalar(select(count()).select_from(User)) == 1

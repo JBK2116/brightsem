@@ -1,0 +1,21 @@
+lazy from uuid import UUID
+
+
+class UserAlreadyExistsError(Exception):
+    def __init__(self, email: str | None = None, u_id: UUID | None = None) -> None:
+        if email:
+            self.message = f"user with email '{email}' already exists."
+        elif u_id:
+            self.message = f"user with ID '{u_id}' already exists."
+        else:
+            self.message = "user already exists."
+
+
+class UserNotFoundError(Exception):
+    def __init__(self, email: str | None = None, u_id: UUID | None = None) -> None:
+        if email:
+            self.message = f"user with email '{email}' not found."
+        elif u_id:
+            self.message = f"user with ID '{u_id}' not found."
+        else:
+            self.message = "user not found."
