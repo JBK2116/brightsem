@@ -19,6 +19,15 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+  - repo: local
+    hooks:
+      - id: pytest
+        name: pytest
+        entry: uv run --directory backend pytest
+        args: [--verbose]
+        language: system
+        types: [python]
+        pass_filenames: false
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.24.2
     hooks:

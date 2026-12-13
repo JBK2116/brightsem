@@ -21,6 +21,9 @@ class CryptoService:
 
         Returns:
             The full bcrypt hash string (version, cost, salt, and hash).
+
+        Raises:
+            ValueError: If password is empty.
         """
         if not password:
             raise ValueError("password must be provided for hashing")
@@ -43,6 +46,9 @@ class CryptoService:
 
         Returns:
             True if the password matches the hash, False otherwise.
+
+        Raises:
+            ValueError: If raw_password or hashed_password is empty.
         """
         if not raw_password or not hashed_password:
             raise ValueError("raw_password and hashed_password must be provided for verification")
