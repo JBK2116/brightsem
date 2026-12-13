@@ -22,6 +22,8 @@ class CryptoService:
         Returns:
             The full bcrypt hash string (version, cost, salt, and hash).
         """
+        if not password:
+            raise ValueError("password must be provided for hashing")
         hashed = bcrypt.hashpw(
             base64.b64encode(hashlib.sha256(password.encode("utf-8")).digest()), bcrypt.gensalt()
         )
@@ -42,5 +44,7 @@ class CryptoService:
         Returns:
             True if the password matches the hash, False otherwise.
         """
+        if not raw_password or not hashed_password:
+            raise ValueError("raw_password and hashed_password must be provided for verification")
         candidate = base64.b64encode(hashlib.sha256(raw_password.encode("utf-8")).digest())
         return bcrypt.checkpw(candidate, hashed_password.encode("utf-8"))
