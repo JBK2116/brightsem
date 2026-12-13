@@ -9,6 +9,7 @@ dependencies = [
     "bcrypt>=5.1.0",
     "fastapi[standard]>=0.165.2",
     "psycopg[binary]>=3.3.10",
+    "python-json-logger>=4.2.0",
     "sqlalchemy[asyncio]>=2.1.10",
 ]
 readme = { file = "README.md", content-type = "text/markdown" }
