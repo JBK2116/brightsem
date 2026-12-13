@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Annotated
 from uuid import UUID, uuid4
 
 from fastapi import Depends
-from sqlalchemy import create_engine
+from sqlalchemy import DateTime, create_engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from src.config.settings import get_settings
@@ -104,8 +104,11 @@ class Base(DeclarativeBase):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     created_at: Mapped[datetime.datetime] = mapped_column(
-        default=datetime.datetime.now, nullable=False
+        DateTime(timezone=True), default=datetime.datetime.now, nullable=False
     )
     updated_at: Mapped[datetime.datetime] = mapped_column(
-        default=datetime.datetime.now, onupdate=datetime.datetime.now, nullable=False
+        DateTime(True),
+        default=datetime.datetime.now,
+        onupdate=datetime.datetime.now,
+        nullable=False,
     )
