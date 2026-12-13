@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime
 from functools import lru_cache
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 from uuid import UUID, uuid4
 
 from fastapi import Depends
@@ -10,6 +10,7 @@ from sqlalchemy import DateTime, create_engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from src.config.settings import get_settings
+lazy from sqlalchemy.exc import DBAPIError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator
@@ -93,6 +94,40 @@ async def get_async_db() -> AsyncGenerator[AsyncSession]:
         await db.close()
 
 
+def db_error(exc: DBAPIError) -> dict[str, Any]:
+    """
+    Extracts detailed information from a SQLAlchemy DBAPIError for logging purposes.
+    Supports psycopg 3 and asyncpg drivers.
+    """
+    info: dict[str, Any] = {
+        "type": type(exc).__name__,
+        "error": str(exc),
+        "statement": exc.statement,
+        "params": exc.params,
+    }
+
+    orig = exc.orig
+    diag = getattr(orig, "diag", None)
+
+    if diag is not None:  # psycopg 3 driver
+        driver_exc, src = orig, diag
+        detail_attr, hint_attr = "message_detail", "message_hint"
+    else:  # asyncpg driver
+        driver_exc = getattr(orig, "__cause__", None) or orig
+        src = driver_exc
+        detail_attr, hint_attr = "detail", "hint"
+
+    info["driver"] = type(driver_exc).__name__
+    info["sqlstate"] = getattr(orig, "sqlstate", None)
+    info["detail"] = getattr(src, detail_attr, None)
+    info["hint"] = getattr(src, hint_attr, None)
+
+    for name in ("constraint_name", "table_name", "column_name", "schema_name"):
+        info[name] = getattr(src, name, None)
+
+    return info
+
+
 SyncSessionDep = Annotated[Session, Depends(get_db)]
 AsyncSessionDep = Annotated[AsyncSession, Depends(get_async_db)]
 
@@ -112,3 +147,10 @@ class Base(DeclarativeBase):
         onupdate=datetime.datetime.now,
         nullable=False,
     )
+
+
+class DatabaseExceptionError(Exception):
+    def __init__(self, exc: Exception) -> None:
+        self.exc = exc
+        self.sqlstate = getattr(exc, "sqlstate", None)
+        super().__init__(f"database exception occurred: {exc}")
