@@ -1,6 +1,6 @@
 lazy import datetime
 
-from sqlalchemy import CheckConstraint, String
+from sqlalchemy import CheckConstraint, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from src.config.database import Base
 from src.constants import get_app_constants
@@ -26,3 +26,8 @@ class User(Base):
         String(constants.GOOGLE_SUB_MAX_LENGTH), nullable=True, unique=True
     )
     email_verified_at: Mapped[datetime.datetime | None] = mapped_column(nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("email", name="uq_users_email"),
+        UniqueConstraint("google_sub", name="uq_users_google_sub"),
+    )
