@@ -28,6 +28,7 @@ _STDLIB_ATTRS: frozenset[str] = frozenset(
         "msg",
         "name",
         "pathname",
+        "message",
         "process",
         "processName",
         "relativeCreated",
