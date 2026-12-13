@@ -1,12 +1,24 @@
+from contextlib import asynccontextmanager
 from typing import Any
+lazy from types import AsyncGeneratorType
 
 import uvicorn
 from fastapi import FastAPI
+from src.config.logging import setup_logging
 from src.config.settings import get_settings
 
 settings = get_settings()
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGeneratorType:
+    # startup tasks
+    setup_logging()
+    yield
+    # teardown tasks
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 @app.get("/")
