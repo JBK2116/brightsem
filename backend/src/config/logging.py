@@ -22,7 +22,7 @@ _STDLIB_ATTRS: frozenset[str] = frozenset(
         "levelname",
         "levelno",
         "lineno",
-        "message",
+        "error",
         "module",
         "msecs",
         "msg",
