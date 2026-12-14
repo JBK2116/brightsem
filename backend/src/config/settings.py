@@ -1,13 +1,26 @@
 import logging
+from typing import Annotated
 
 from anyio.functools import lru_cache
+from pydantic import AfterValidator, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+__LOG_LEVELS = [0, 10, 20, 30, 40, 50]
+
+
+def validate_log_level(value: int) -> int:
+    """
+    Validates that the log level is one of the allowed values.
+    """
+    if value not in __LOG_LEVELS:
+        raise ValueError(f"invalid log level: {value}. Must be one of {__LOG_LEVELS}.")
+    return value
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
     IS_DEV: bool
-    LOG_LEVEL: int = logging.ERROR
+    LOG_LEVEL: Annotated[int, Field(default=logging.ERROR), AfterValidator(validate_log_level)]
     DB_USER: str
     DB_NAME: str
     DB_PASSWORD: str
