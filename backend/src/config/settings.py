@@ -17,10 +17,24 @@ def validate_log_level(value: int) -> int:
     return value
 
 
+def validate_jwt_secret(value: str) -> str:
+    """
+    Validates that the JWT secret is 32 bytes.
+    """
+    try:
+        raw = bytes.fromhex(value)
+    except ValueError as exc:
+        raise ValueError("JWT secret must be a valid hexadicmal string.") from exc
+    if len(raw) != 32:
+        raise ValueError("JWT secret must be 32 bytes.")
+    return value
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
     IS_DEV: bool
     LOG_LEVEL: Annotated[int, Field(default=logging.ERROR), AfterValidator(validate_log_level)]
+    JWT_SECRET: Annotated[str, Field(default=""), AfterValidator(validate_jwt_secret)]
     DB_USER: str
     DB_NAME: str
     DB_PASSWORD: str
