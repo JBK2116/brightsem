@@ -50,7 +50,7 @@ class VerifyEmailTokenService:
         if existing is None:
             raise VerifyEmailTokenInvalidError(raw_token=raw_token, reason="token not found")
 
-        if self.__check_expiry(expires_at=existing.expires_at):
+        if self.utils.check_expiry(expires_at=existing.expires_at):
             raise VerifyEmailTokenInvalidError(raw_token=raw_token, reason="token has expired")
 
         if existing.consumed:
@@ -91,9 +91,14 @@ class VerifyEmailTokenService:
         if existing.user.email_verified_at is not None:
             raise UserAlreadyVerifiedError(u_id=existing.user_id)
 
-        if not self.__check_cooldown(created_at=existing.created_at):
+        if not self.utils.check_cooldown(
+            created_at=existing.created_at, cooldown=constants.VERIFY_EMAIL_TOKEN_COOLDOWN
+        ):
             raise VerifyEmailTokenCooldownError(
-                cooldown_seconds=self.__calculate_remaining_cooldown(created_at=existing.created_at)
+                cooldown_seconds=self.utils.calculate_remaining_cooldown(
+                    created_at=existing.created_at,
+                    cooldown=constants.VERIFY_EMAIL_TOKEN_COOLDOWN,
+                )
             )
 
         return await self.__rotate(u_id=u_id)
@@ -163,41 +168,3 @@ class VerifyEmailTokenService:
                 f"error rotating verify email token for user with id {u_id!s}", extra={**extra}
             )
             raise DatabaseExceptionError(exc) from exc
-
-    def __check_cooldown(self, created_at: datetime.datetime) -> bool:
-        """Check whether the verification-token cooldown has elapsed.
-
-        Args:
-            created_at: Timestamp when the token was created.
-
-        Returns:
-            True if the configured cooldown has elapsed since ``created_at``.
-        """
-        now = datetime.datetime.now(tz=datetime.UTC)
-        return created_at + constants.VERIFY_EMAIL_TOKEN_COOLDOWN <= now
-
-    def __check_expiry(self, expires_at: datetime.datetime) -> bool:
-        """Check whether the verification token has expired.
-
-        Args:
-            expires_at: Timestamp when the token expires.
-
-        Returns:
-            True if ``expires_at`` is earlier than the current UTC time.
-        """
-        now = datetime.datetime.now(tz=datetime.UTC)
-        return expires_at < now
-
-    def __calculate_remaining_cooldown(self, created_at: datetime.datetime) -> int:
-        """Calculate the remaining verification-email resend cooldown.
-
-        Args:
-            created_at: Timestamp when the verification token was created.
-
-        Returns:
-            The remaining cooldown in seconds, or zero when it has elapsed.
-        """
-        now = datetime.datetime.now(tz=datetime.UTC)
-        cooldown_end = created_at + constants.VERIFY_EMAIL_TOKEN_COOLDOWN
-        remaining = cooldown_end - now
-        return max(0, int(remaining.total_seconds()))
