@@ -64,3 +64,25 @@ def user_one():
 @pytest.fixture
 def user_two():
     return User(email="test2email.com")
+
+
+@pytest_asyncio.fixture(scope="function")
+async def saved_user_one(db_session: AsyncSession, user_one: User) -> User:
+    """
+    Fixture to save user_one to the database and return the saved instance.
+    """
+    db_session.add(user_one)
+    await db_session.commit()
+    await db_session.refresh(user_one)
+    return user_one
+
+
+@pytest_asyncio.fixture(scope="function")
+async def svaed_user_two(db_session: AsyncSession, user_two: User) -> User:
+    """
+    Fixture to save user_two to the database and return the saved instance.
+    """
+    db_session.add(user_two)
+    await db_session.commit()
+    await db_session.refresh(user_two)
+    return user_two
