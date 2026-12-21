@@ -1,3 +1,4 @@
+import datetime
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -14,6 +15,9 @@ class AppConstants:
     MAX_PASSWORD_LENGTH: int = 64
     MAX_PASSWORD_HASH_LENGTH: int = 255
     GOOGLE_SUB_MAX_LENGTH: int = 255
+    VERIFY_EMAIL_TOKEN_EXPIRATION: datetime.timedelta = datetime.timedelta(hours=24)
+    VERIFY_EMAIL_TOKEN_COOLDOWN: datetime.timedelta = datetime.timedelta(minutes=5)
+    URL_TOKEN_BYTE_COUNT: int = 32
 
 
 @lru_cache
