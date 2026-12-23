@@ -18,6 +18,10 @@ class AppConstants:
     VERIFY_EMAIL_TOKEN_EXPIRATION: datetime.timedelta = datetime.timedelta(hours=24)
     VERIFY_EMAIL_TOKEN_COOLDOWN: datetime.timedelta = datetime.timedelta(minutes=5)
     RESET_PASSWORD_TOKEN_EXPIRATION: datetime.timedelta = datetime.timedelta(minutes=30)
+    REFRESH_TOKEN_EXPIRATION: datetime.timedelta = datetime.timedelta(days=7)
+    REFRESH_TOKEN_COOKIE_TYPE: str = "refresh"  # noqa: S105 This is the name of the cookie that will be set in the claims.
+    REFRESH_TOKEN_COOKIE_NAME: str = "refresh_token"  # noqa: S105 This is the name of the cookie that will be set in the response.
+    REFRESH_TOKEN_COOKIE_PATH: str = "/auth/refresh"  # noqa: S105 This is the path of the cookie that will be set in the response.
     RESET_PASSWORD_TOKEN_COOLDOWN: datetime.timedelta = datetime.timedelta(minutes=5)
     URL_TOKEN_BYTE_COUNT: int = 32
 

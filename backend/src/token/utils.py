@@ -2,8 +2,15 @@ import datetime
 import hashlib
 import secrets
 from functools import lru_cache
+from typing import Any
+lazy from uuid import UUID, uuid4
 
+import jwt
+from src.config.settings import get_settings
 from src.constants import get_app_constants
+from src.token.exceptions import InvalidJWTError
+
+settings = get_settings()
 
 constants = get_app_constants()
 
@@ -19,6 +26,50 @@ class TokenUtils:
             A URL-safe token generated using the configured number of random bytes.
         """
         return secrets.token_urlsafe(constants.URL_TOKEN_BYTE_COUNT)
+
+    def generate_refresh_token(self, u_id: UUID) -> str:
+        """Generate a signed refresh token JWT for a user.
+
+        Args:
+            u_id: UUID of the user the token is issued to.
+
+        Returns:
+            An HS256-signed JWT containing the user ID, issued-at time, and expiry claims.
+        """
+        return jwt.encode(
+            payload={
+                "sub": str(u_id),
+                "iat": datetime.datetime.now(tz=datetime.UTC),
+                "type": constants.REFRESH_TOKEN_COOKIE_TYPE,
+                "exp": datetime.datetime.now(tz=datetime.UTC) + constants.REFRESH_TOKEN_EXPIRATION,
+                "iss": settings.JWT_ISSUER,
+                "jti": str(uuid4()),
+            },
+            key=settings.JWT_SECRET,
+            algorithm=settings.JWT_ALGORITHM,
+        )
+
+    def decode_refresh_token(self, token: str) -> dict[str, Any]:
+        """Decode and verify a refresh token JWT.
+
+        Validates the token's signature, algorithm, and time-based claims using
+        the configured secret.
+
+        Args:
+            token: The raw encoded refresh token.
+
+        Returns:
+            The decoded JWT claims.
+
+        Raises:
+            InvalidJWTError: If the token cannot be verified or decoded.
+        """
+        try:
+            return jwt.decode(
+                jwt=token, key=settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM]
+            )
+        except jwt.InvalidTokenError as exc:
+            raise InvalidJWTError(reason=str(exc)) from exc
 
     def hash_url_token(self, raw_token: str) -> str:
         """Hash a raw URL token with SHA-256.
@@ -83,6 +134,22 @@ class TokenUtils:
         now = datetime.datetime.now(tz=datetime.UTC)
         remaining = (created_at + cooldown) - now
         return max(0, int(remaining.total_seconds()))
+
+    def parse_subject(self, sub: str | None) -> UUID | None:
+        """Parse a JWT subject claim into a UUID.
+
+        Args:
+            sub: The ``sub`` claim value to parse, or None when missing.
+
+        Returns:
+            The parsed UUID, or None if ``sub`` is missing or not a valid UUID string.
+        """
+        if sub is None:
+            return None
+        try:
+            return UUID(sub)
+        except ValueError:
+            return None
 
 
 @lru_cache

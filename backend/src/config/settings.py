@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     IS_DEV: bool
     LOG_LEVEL: Annotated[int, Field(default=logging.ERROR), AfterValidator(validate_log_level)]
     JWT_SECRET: Annotated[str, Field(default=""), AfterValidator(validate_jwt_secret)]
+    JWT_ISSUER: str = "brightsem"
+    JWT_ALGORITHM: str = "HS256"
     DB_USER: str
     DB_NAME: str
     DB_PASSWORD: str

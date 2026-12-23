@@ -19,3 +19,13 @@ class UserNotFoundError(Exception):
             self.message = f"user with ID '{u_id}' not found."
         else:
             self.message = "user not found."
+
+
+class UserNotVerifiedError(Exception):
+    def __init__(self, email: str | None = None, u_id: UUID | None = None) -> None:
+        if email:
+            self.message = f"user with email '{email}' is not verified."
+        elif u_id:
+            self.message = f"user with ID '{u_id}' is not verified."
+        else:
+            self.message = "user is not verified."

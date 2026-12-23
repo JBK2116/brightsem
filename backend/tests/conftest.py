@@ -9,7 +9,9 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from src.config.database import Base
+from src.constants import AppConstants
 from src.user.models import User
+from src.user.repository import UserRepository
 from testcontainers.community.postgres import PostgresContainer
 
 
@@ -54,6 +56,23 @@ async def db_session(db_engine: AsyncEngine) -> AsyncGenerator[AsyncSession]:
         yield session
         await session.close()
         await transaction.rollback()
+
+
+@pytest.fixture
+def user_repository(db_session):
+    """
+    Yields a UserRepository instance for use in tests.
+    """
+
+    return UserRepository(db_session)
+
+
+@pytest.fixture
+def app_constants() -> AppConstants:
+    """
+    Yields an instance of AppConstants for use in tests.
+    """
+    return AppConstants()
 
 
 @pytest.fixture
