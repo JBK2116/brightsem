@@ -45,15 +45,13 @@ class ResetPasswordTokenService:
 
         existing = await self.repository.get_by_token_hash(token_hash=token_hash)
         if existing is None:
-            raise ResetPasswordTokenInvalidError(raw_token=raw_token, reason="token not found")
+            raise ResetPasswordTokenInvalidError(reason="token not found")
 
         if self.utils.check_expiry(expires_at=existing.expires_at):
-            raise ResetPasswordTokenInvalidError(raw_token=raw_token, reason="token has expired")
+            raise ResetPasswordTokenInvalidError(reason="token has expired")
 
         if existing.consumed:
-            raise ResetPasswordTokenInvalidError(
-                raw_token=raw_token, reason="token already consumed"
-            )
+            raise ResetPasswordTokenInvalidError(reason="token already consumed")
 
         try:
             async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
@@ -128,7 +126,7 @@ class ResetPasswordTokenService:
                 extra["sqlstate"] == "23505"
                 and extra["constraint_name"] == "uq_reset_password_tokens_token_hash"
             ):
-                raise ResetPasswordTokenDuplicateError(token_hash=db_token.token_hash) from exc
+                raise ResetPasswordTokenDuplicateError(u_id=u_id) from exc
             if (
                 extra["sqlstate"] == "23505"
                 and extra["constraint_name"] == "uq_reset_password_tokens_user_id"

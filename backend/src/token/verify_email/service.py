@@ -48,13 +48,13 @@ class VerifyEmailTokenService:
 
         existing = await self.repository.get_by_token_hash(token_hash=token_hash)
         if existing is None:
-            raise VerifyEmailTokenInvalidError(raw_token=raw_token, reason="token not found")
+            raise VerifyEmailTokenInvalidError(reason="token not found")
 
         if self.utils.check_expiry(expires_at=existing.expires_at):
-            raise VerifyEmailTokenInvalidError(raw_token=raw_token, reason="token has expired")
+            raise VerifyEmailTokenInvalidError(reason="token has expired")
 
         if existing.consumed:
-            raise VerifyEmailTokenInvalidError(raw_token=raw_token, reason="token already consumed")
+            raise VerifyEmailTokenInvalidError(reason="token already consumed")
 
         try:
             async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
@@ -133,7 +133,7 @@ class VerifyEmailTokenService:
                 extra["sqlstate"] == "23505"
                 and extra["constraint_name"] == "uq_verify_email_tokens_token_hash"
             ):
-                raise VerifyEmailTokenDuplicateError(token_hash=db_token.token_hash) from exc
+                raise VerifyEmailTokenDuplicateError(u_id=u_id) from exc
             if (
                 extra["sqlstate"] == "23505"
                 and extra["constraint_name"] == "uq_verify_email_tokens_user_id"
