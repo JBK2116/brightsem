@@ -1,0 +1,70 @@
+import logging
+from typing import Any
+
+from src.config.settings import get_settings
+from src.constants import get_app_constants
+from src.token.exceptions import InvalidJWTError
+from src.token.utils import get_token_utils
+lazy from fastapi import Response
+
+settings = get_settings()
+
+constants = get_app_constants()
+
+logger = logging.getLogger(__name__)
+
+
+class AccessTokenService:
+    def __init__(self) -> None:
+        self.token_utils = get_token_utils()
+
+    def attach(self, response: Response, raw_token: str) -> None:
+        """Attach an access token to the response as an HttpOnly cookie.
+
+        Args:
+            response: The FastAPI response object to attach the cookie to.
+            raw_token: The raw encoded access token to send to the client.
+        """
+        response.set_cookie(
+            key=constants.ACCESS_TOKEN_COOKIE_NAME,
+            value=raw_token,
+            httponly=True,
+            path=constants.ACCESS_TOKEN_COOKIE_PATH,
+            secure=not settings.IS_DEV,
+            samesite="strict",
+            max_age=int(constants.ACCESS_TOKEN_EXPIRATION.total_seconds()),
+            expires=int(constants.ACCESS_TOKEN_EXPIRATION.total_seconds()),
+        )
+
+    def validate(self, token: str) -> dict[str, Any]:
+        """Validate a raw access token and return its decoded claims.
+
+        Verifies the JWT signature and time-based claims, then checks the token
+        type, issuer, and subject. Does not query the database for user state.
+
+        Args:
+            token: The raw encoded access token to validate.
+
+        Returns:
+            The decoded JWT claims with the ``sub`` claim converted to a UUID.
+
+        Raises:
+            InvalidJWTError: If the token cannot be verified or decoded, or its
+                type, issuer, or subject claim is invalid.
+        """
+        try:
+            claims = self.token_utils.decode_jwt(token=token)
+            if claims.get("type", None) != constants.ACCESS_TOKEN_COOKIE_TYPE:
+                raise InvalidJWTError(reason="invalid token type claim")
+            if claims.get("iss", None) != settings.JWT_ISSUER:
+                raise InvalidJWTError(reason="invalid issuer claim")
+            sub = self.token_utils.parse_subject(sub=claims.get("sub", None))
+            if sub is None:
+                raise InvalidJWTError(reason="invalid subject claim")
+            claims["sub"] = sub
+            return claims
+        except InvalidJWTError as exc:
+            logger.exception(
+                "error decoding access token",
+            )
+            raise exc

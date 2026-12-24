@@ -116,7 +116,7 @@ def test_generate_refresh_token(token_utils: TokenUtils) -> None:
     refresh_token = token_utils.generate_refresh_token(u_id=u_id)
     assert isinstance(refresh_token, str)
 
-    claims = token_utils.decode_refresh_token(token=refresh_token)
+    claims = token_utils.decode_jwt(token=refresh_token)
     assert claims.get("sub") == str(u_id)
     assert claims.get("type") == constants.REFRESH_TOKEN_COOKIE_TYPE
     assert claims.get("iss") == settings.JWT_ISSUER
@@ -136,7 +136,7 @@ def test_decode_refresh_token(token_utils: TokenUtils) -> None:
     u_id = uuid4()
     refresh_token = token_utils.generate_refresh_token(u_id=u_id)
 
-    claims = token_utils.decode_refresh_token(token=refresh_token)
+    claims = token_utils.decode_jwt(token=refresh_token)
     assert claims.get("sub") == str(u_id)
     assert claims.get("type") == get_app_constants().REFRESH_TOKEN_COOKIE_TYPE
     assert claims.get("iss") == get_settings().JWT_ISSUER
@@ -144,7 +144,7 @@ def test_decode_refresh_token(token_utils: TokenUtils) -> None:
     assert claims.get("iat") is not None
 
     with pytest.raises(InvalidJWTError):
-        token_utils.decode_refresh_token(token="invalid-token")  # noqa: S106 This is not a real token
+        token_utils.decode_jwt(token="invalid-token")  # noqa: S106 This is not a real token
 
 
 def test_decode_refresh_token_preserves_pyjwt_reason(token_utils: TokenUtils) -> None:
@@ -162,7 +162,7 @@ def test_decode_refresh_token_preserves_pyjwt_reason(token_utils: TokenUtils) ->
     )
 
     with pytest.raises(InvalidJWTError) as exc_info:
-        token_utils.decode_refresh_token(token=expired_token)
+        token_utils.decode_jwt(token=expired_token)
 
     assert exc_info.value.reason == "Signature has expired"
     assert expired_token not in str(exc_info.value)

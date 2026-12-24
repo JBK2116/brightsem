@@ -1,4 +1,5 @@
 import pytest
+from src.token.access.service import AccessTokenService
 from src.token.refresh.repository import RefreshTokenRepository
 from src.token.reset_password.repository import ResetPasswordRepository
 from src.token.utils import TokenUtils
@@ -27,6 +28,11 @@ def reset_password_repository(db_session: AsyncSession) -> ResetPasswordReposito
 @pytest.fixture
 def reset_password_service(db_session: AsyncSession) -> ResetPasswordTokenService:
     return ResetPasswordTokenService(db_session)
+
+
+@pytest.fixture
+def access_token_service() -> AccessTokenService:
+    return AccessTokenService()
 
 
 @pytest.fixture

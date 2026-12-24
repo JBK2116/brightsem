@@ -125,7 +125,7 @@ class RefreshTokenService:
             )
             if existing is None:
                 raise InvalidJWTError(reason="token not found")
-            claims = self.token_utils.decode_refresh_token(token=raw_token)
+            claims = self.token_utils.decode_jwt(token=raw_token)
             if claims.get("type", None) != constants.REFRESH_TOKEN_COOKIE_TYPE:
                 raise InvalidJWTError(reason="invalid token type claim")
             iss = claims.get("iss", None)

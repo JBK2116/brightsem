@@ -22,6 +22,10 @@ class AppConstants:
     REFRESH_TOKEN_COOKIE_TYPE: str = "refresh"  # noqa: S105 This is the name of the cookie that will be set in the claims.
     REFRESH_TOKEN_COOKIE_NAME: str = "refresh_token"  # noqa: S105 This is the name of the cookie that will be set in the response.
     REFRESH_TOKEN_COOKIE_PATH: str = "/auth/refresh"  # noqa: S105 This is the path of the cookie that will be set in the response.
+    ACCESS_TOKEN_EXPIRATION: datetime.timedelta = datetime.timedelta(minutes=15)
+    ACCESS_TOKEN_COOKIE_TYPE: str = "access"  # noqa: S105 This is the name of the cookie that will be set in the claims.
+    ACCESS_TOKEN_COOKIE_NAME: str = "access_token"  # noqa: S105 This is the name of the cookie that will be set in the response.
+    ACCESS_TOKEN_COOKIE_PATH: str = "/"  # noqa: S105 This is the path of the cookie that will be set in the response.
     RESET_PASSWORD_TOKEN_COOLDOWN: datetime.timedelta = datetime.timedelta(minutes=5)
     URL_TOKEN_BYTE_COUNT: int = 32
 

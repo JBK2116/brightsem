@@ -49,14 +49,14 @@ class TokenUtils:
             algorithm=settings.JWT_ALGORITHM,
         )
 
-    def decode_refresh_token(self, token: str) -> dict[str, Any]:
-        """Decode and verify a refresh token JWT.
+    def decode_jwt(self, token: str) -> dict[str, Any]:
+        """Decode and verify an access or refresh token JWT.
 
         Validates the token's signature, algorithm, and time-based claims using
         the configured secret.
 
         Args:
-            token: The raw encoded refresh token.
+            token: The raw encoded access or refresh token.
 
         Returns:
             The decoded JWT claims.
@@ -70,6 +70,20 @@ class TokenUtils:
             )
         except jwt.InvalidTokenError as exc:
             raise InvalidJWTError(reason=str(exc)) from exc
+
+    def generate_access_token(self, u_id: UUID) -> str:
+        return jwt.encode(
+            payload={
+                "sub": str(u_id),
+                "iat": datetime.datetime.now(tz=datetime.UTC),
+                "type": constants.ACCESS_TOKEN_COOKIE_TYPE,
+                "exp": datetime.datetime.now(tz=datetime.UTC) + constants.ACCESS_TOKEN_EXPIRATION,
+                "iss": settings.JWT_ISSUER,
+                "jti": str(uuid4()),
+            },
+            key=settings.JWT_SECRET,
+            algorithm=settings.JWT_ALGORITHM,
+        )
 
     def hash_url_token(self, raw_token: str) -> str:
         """Hash a raw URL token with SHA-256.
