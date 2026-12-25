@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     JWT_SECRET: Annotated[str, Field(default=""), AfterValidator(validate_jwt_secret)]
     JWT_ISSUER: str = "brightsem"
     JWT_ALGORITHM: str = "HS256"
+    SENDGRID_API_KEY: str
+    SENGRID_EMAIL_FROM: str = "support@brightsem.com"
     DB_USER: str
     DB_NAME: str
     DB_PASSWORD: str
