@@ -12,6 +12,7 @@ dependencies = [
   "psycopg[binary]>=3.3.10",
   "pyjwt>=2.15.1",
   "python-json-logger>=4.2.0",
+  "sendgrid>=6.12.5",
   "sqlalchemy[asyncio]>=2.1.10",
 ]
 
