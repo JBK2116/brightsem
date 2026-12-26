@@ -7,7 +7,6 @@ from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import From, HtmlContent, Mail, PlainTextContent, To
 from src.config.settings import get_settings
 from src.email.exceptions import EmailSendError
-lazy from sqlalchemy.ext.asyncio import AsyncSession
 
 settings = get_settings()
 
@@ -15,8 +14,8 @@ logger = logging.getLogger(__name__)
 
 
 class EmailService:
-    def __init__(self, db: AsyncSession) -> None:
-        self.db = db
+    def __init__(self) -> None:
+        pass
 
     async def send_verification_email(
         self, recipient: str, raw_token: str, expires_at: datetime.datetime
