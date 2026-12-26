@@ -29,3 +29,13 @@ class UserNotVerifiedError(Exception):
             self.message = f"user with ID '{u_id}' is not verified."
         else:
             self.message = "user is not verified."
+
+
+class UserInvalidCredentialsError(Exception):
+    def __init__(self, email: str | None = None, u_id: UUID | None = None) -> None:
+        if email:
+            self.message = f"user with email '{email}' provided invalid credentials."
+        elif u_id:
+            self.message = f"user with ID '{u_id}' provided invalid credentials."
+        else:
+            self.message = "user has invalid credentials."

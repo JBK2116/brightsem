@@ -4,7 +4,11 @@ import logging
 from sqlalchemy.exc import DBAPIError
 from src.config.database import DatabaseExceptionError, db_error
 from src.crypto.service import CryptoService
-from src.user.exceptions import UserAlreadyExistsError, UserNotFoundError
+from src.user.exceptions import (
+    UserAlreadyExistsError,
+    UserInvalidCredentialsError,
+    UserNotFoundError,
+)
 from src.user.models import User
 from src.user.repository import UserRepository
 lazy from sqlalchemy.ext.asyncio import AsyncSession
@@ -119,4 +123,34 @@ class UserService:
             extra = db_error(exc)
             logger.exception(f"error linking google user with email {email}", extra={**extra})
             raise DatabaseExceptionError(exc) from exc
+        return user
+
+    async def verify_credentials(self, email: str, raw_password: str) -> User:
+        """
+        Verifies a user's email and password credentials.
+
+        Args:
+            email: The user's email address.
+            raw_password: The user's password in plain text.
+
+        Returns:
+            The authenticated User instance.
+
+        Raises:
+            UserNotFoundError: If no user with the given email exists.
+            ValueError: If email or raw_password is empty, or if the user has no
+                password set.
+            UserInvalidCredentialsError: If the password does not match.
+        """
+        if not email or not raw_password:
+            raise ValueError("email and password must be provided for credential verification")
+        user = await self.user_repository.get_by_email(email=email)
+        if user is None:
+            raise UserNotFoundError(email=email)
+        if not user.password_hash:
+            raise ValueError(f"user with email {email} has no password set")
+        if not self.crypto_service.check_password(
+            raw_password=raw_password, hashed_password=user.password_hash
+        ):
+            raise UserInvalidCredentialsError(email=email)
         return user

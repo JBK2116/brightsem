@@ -1,7 +1,11 @@
 import pytest
 from sqlalchemy import Exists, select
 from sqlalchemy.sql.functions import count
-from src.user.exceptions import UserAlreadyExistsError, UserNotFoundError
+from src.user.exceptions import (
+    UserAlreadyExistsError,
+    UserInvalidCredentialsError,
+    UserNotFoundError,
+)
 from src.user.models import User
 lazy from sqlalchemy.ext.asyncio import AsyncSession
 lazy from src.user.service import UserService
@@ -100,3 +104,23 @@ async def test_link_google_user(
     assert linked_user.google_sub == "google-sub-id"
     assert linked_user.email_verified_at is not None
     assert await db_session.scalar(select(count()).select_from(User)) == 1
+
+
+async def test_verify_credentials(
+    user_service: UserService,
+    user_one: User,
+) -> None:
+    with pytest.raises(ValueError):  # noqa: PT011
+        await user_service.verify_credentials(email="", raw_password="password")  # noqa: S106 This is not a real password
+    with pytest.raises(ValueError):  # noqa: PT011
+        await user_service.verify_credentials(email="valid-email", raw_password="")
+    with pytest.raises(UserNotFoundError):
+        await user_service.verify_credentials(email="invalid-fake-email", raw_password="password")  # noqa: S106 This is not a real password
+    user = await user_service.create_email_user(email=user_one.email, raw_password="securepassword")  # noqa: S106 This is not a real password
+    with pytest.raises(UserInvalidCredentialsError):
+        await user_service.verify_credentials(email=user.email, raw_password="insecurepassword")  # noqa: S106 This is not a real password
+    verified_user = await user_service.verify_credentials(
+        email=user.email,
+        raw_password="securepassword",  # noqa: S106 This is not a real password
+    )
+    assert verified_user.id == user.id
