@@ -13,3 +13,5 @@ class UserResponse(BaseModel):
     email: str
     google_sub: str | None
     email_verified_at: datetime.datetime | None
+    created_at: datetime.datetime
+    updated_at: datetime.datetime

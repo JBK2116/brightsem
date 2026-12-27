@@ -5,6 +5,7 @@ lazy from types import AsyncGeneratorType
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from src.authentication.router import router as auth_router
 from src.config.logging import setup_logging
 from src.config.settings import get_settings
 lazy from fastapi.responses import JSONResponse
@@ -21,6 +22,8 @@ async def lifespan(app: FastAPI) -> AsyncGeneratorType:
 
 
 app = FastAPI(lifespan=lifespan)
+
+app.include_router(auth_router)
 
 
 @app.get("/")

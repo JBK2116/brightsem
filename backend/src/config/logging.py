@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 
-from pythonjsonlogger.jsonlogger import JsonFormatter
+from pythonjsonlogger.json import JsonFormatter
 from src.config.settings import get_settings
 
 settings = get_settings()

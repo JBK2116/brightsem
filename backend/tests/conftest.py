@@ -2,13 +2,15 @@ lazy from collections.abc import AsyncGenerator, Generator
 
 import pytest
 import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from main import app
 from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     create_async_engine,
 )
-from src.config.database import Base
+from src.config.database import Base, get_async_db
 from src.constants import AppConstants
 from src.user.models import User
 from src.user.repository import UserRepository
@@ -56,6 +58,20 @@ async def db_session(db_engine: AsyncEngine) -> AsyncGenerator[AsyncSession]:
         yield session
         await session.close()
         await transaction.rollback()
+
+
+@pytest_asyncio.fixture(scope="function")
+async def async_client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient]:
+    app.dependency_overrides[get_async_db] = lambda: db_session
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+        timeout=10.0,
+        max_redirects=5,
+        default_encoding="utf-8",
+    ) as client:
+        yield client
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture
