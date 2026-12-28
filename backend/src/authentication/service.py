@@ -1,6 +1,7 @@
 import datetime
 import logging
 
+from src.authentication.exceptions import ResendVerificationEmailError
 from src.constants import get_app_constants
 from src.crypto.service import CryptoService
 from src.email.service import EmailService
@@ -9,6 +10,7 @@ from src.token.refresh.service import RefreshTokenService
 from src.token.verify_email.exceptions import (
     UserAlreadyVerifiedError,
     VerifyEmailTokenCooldownError,
+    VerifyEmailTokenDuplicateError,
     VerifyEmailTokenInvalidError,
 )
 from src.token.verify_email.service import VerifyEmailTokenService
@@ -95,3 +97,44 @@ class AuthService:
                     _ = await self.user_service.verify_email(u_id=verified_token.user_id)
         except UserNotFoundError as exc:
             raise VerifyEmailTokenInvalidError(reason="user not found") from exc
+
+    async def resend_verification_email(self, email: str) -> None:
+        """Resend a verification email to an existing user by email address.
+
+        Generates or rotates the user's verification token and sends the
+        verification email, all within a single database transaction that is
+        rolled back if any step fails.
+
+        Args:
+            email: The email address of the user to send the verification email to.
+
+        Raises:
+            ResendVerificationEmailError: If the user does not exist, is already
+                verified, is within the resend cooldown, or a duplicate
+                verification token exists.
+            DatabaseExceptionError: If a database operation fails.
+            EmailSendError: If the verification email fails to send.
+        """
+        try:
+            async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
+                tokens = await self.verify_service.generate_resend(email=email)
+                expires_at = (
+                    datetime.datetime.now(tz=datetime.UTC) + constants.VERIFY_EMAIL_TOKEN_EXPIRATION
+                )
+                _ = await self.email_service.send_verification_email(
+                    recipient=email, raw_token=tokens.raw_token, expires_at=expires_at
+                )
+        except UserNotFoundError as exc:
+            raise ResendVerificationEmailError(email=email, message="User not found") from exc
+        except UserAlreadyVerifiedError as exc:
+            raise ResendVerificationEmailError(
+                email=email, message="User already verified"
+            ) from exc
+        except VerifyEmailTokenCooldownError as exc:
+            raise ResendVerificationEmailError(
+                email=email, message="Verification token cooldown"
+            ) from exc
+        except VerifyEmailTokenDuplicateError as exc:
+            raise ResendVerificationEmailError(
+                email=email, message="Verification token already exists"
+            ) from exc  # this realistically should never happen, but we handle it anyway

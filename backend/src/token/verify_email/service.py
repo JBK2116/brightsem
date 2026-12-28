@@ -15,6 +15,7 @@ from src.token.verify_email.exceptions import (
 )
 from src.token.verify_email.repository import VerifyEmailRepository
 from src.token.verify_email.results import GenerateVerifyEmailTokenResult
+from src.user.exceptions import UserNotFoundError
 from src.user.repository import UserRepository
 lazy from sqlalchemy.ext.asyncio import AsyncSession
 lazy from src.token.verify_email.models import VerifyEmailToken
@@ -113,6 +114,40 @@ class VerifyEmailTokenService:
             )
 
         return await self.__rotate(u_id=u_id)
+
+    async def generate_resend(self, email: str) -> GenerateVerifyEmailTokenResult:
+        """Generate a verification token for the user with the given email.
+
+        Looks up the user by email, then delegates token creation or rotation
+        to :meth:`generate`. Does not send the verification email itself.
+
+        Args:
+            email: The email address of the user requesting a new token.
+
+        Returns:
+            The generated verification token and its database record.
+
+        Raises:
+            UserNotFoundError: If no user with the given email exists.
+            VerifyEmailTokenCooldownError: If an existing token is still within
+                the resend cooldown.
+            UserAlreadyVerifiedError: If the user's email is already verified.
+            VerifyEmailTokenDuplicateError: If a token already exists for the
+                user.
+            DatabaseExceptionError: If the user lookup or token generation
+                fails due to a database error.
+        """
+        try:
+            user = await self.user_repository.get_by_email(email=email)
+            if user is None:
+                raise UserNotFoundError
+            return await self.generate(u_id=user.id)
+        except DBAPIError as exc:
+            extra = db_error(exc)
+            logger.exception(
+                "error looking up user by email for resend verification", extra={**extra}
+            )
+            raise DatabaseExceptionError(exc) from exc
 
     async def __create(self, u_id: UUID) -> GenerateVerifyEmailTokenResult:
         """Create and persist a new verification token for a user.

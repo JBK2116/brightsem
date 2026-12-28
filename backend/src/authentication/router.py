@@ -1,5 +1,6 @@
 from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
+from src.authentication.exceptions import ResendVerificationEmailError
 from src.authentication.service import AuthService
 from src.email.exceptions import EmailSendError
 from src.token.verify_email.exceptions import (
@@ -8,6 +9,7 @@ from src.token.verify_email.exceptions import (
 )
 from src.user.exceptions import UserAlreadyExistsError
 lazy from src.authentication.annotations import _VerifyEmailTokenQuery
+lazy from src.authentication.schemas.resend_verification_email import ResendVerificationEmailRequest
 lazy from src.authentication.schemas.signup import SignupRequest
 lazy from src.config.database import AsyncSessionDep, DatabaseExceptionError
 
@@ -90,6 +92,45 @@ async def verify_email(db: AsyncSessionDep, token: _VerifyEmailTokenQuery) -> JS
             content={"message": "Invalid verification token"},
         )
     except DatabaseExceptionError:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
+    except Exception:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
+
+
+@router.post(
+    path="/resend",
+    status_code=status.HTTP_200_OK,
+    response_class=JSONResponse,
+    summary="Resend Verification Email",
+    description="Endpoint for resending a verification email to an existing user by email address.",
+    response_description="Returns the result of the resend verification email process.",
+)
+async def resend_verification_email(
+    db: AsyncSessionDep, payload: ResendVerificationEmailRequest
+) -> JSONResponse:
+    try:
+        await AuthService(db).resend_verification_email(email=payload.email)
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={"message": "Verification email resent successfully"},
+        )
+    except ResendVerificationEmailError:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={"message": "Failed to resend verification email"},
+        )
+    except DatabaseExceptionError:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
+    except EmailSendError:
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={"message": "Internal Server Error"},
