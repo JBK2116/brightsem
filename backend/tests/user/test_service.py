@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 from sqlalchemy import Exists, select
 from sqlalchemy.sql.functions import count
@@ -110,6 +112,9 @@ async def test_verify_credentials(
     user_service: UserService,
     user_one: User,
 ) -> None:
+    """
+    Tests verifying a user's credentials.
+    """
     with pytest.raises(ValueError):  # noqa: PT011
         await user_service.verify_credentials(email="", raw_password="password")  # noqa: S106 This is not a real password
     with pytest.raises(ValueError):  # noqa: PT011
@@ -124,3 +129,29 @@ async def test_verify_credentials(
         raw_password="securepassword",  # noqa: S106 This is not a real password
     )
     assert verified_user.id == user.id
+
+
+async def test_verify_email(
+    db_session: AsyncSession, user_service: UserService, user_one: User
+) -> None:
+    """
+    Tests marking a users email as verified.
+    """
+    with pytest.raises(UserNotFoundError):
+        await user_service.verify_email(u_id=uuid4())
+
+    saved_user = await user_service.create_email_user(
+        email=user_one.email,
+        raw_password="securepassword",  # noqa: S106 This is not a real password
+    )
+    await db_session.refresh(saved_user)
+    assert saved_user.email_verified_at is None
+
+    verified_user = await user_service.verify_email(u_id=saved_user.id)
+    await db_session.refresh(verified_user)
+    assert verified_user.email_verified_at is not None
+
+    already_verified_user = await user_service.verify_email(u_id=saved_user.id)
+    await db_session.refresh(already_verified_user)
+    assert already_verified_user.id == verified_user.id
+    assert already_verified_user.email_verified_at == verified_user.email_verified_at

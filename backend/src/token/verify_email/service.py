@@ -2,6 +2,7 @@ import datetime
 import logging
 lazy from uuid import UUID
 
+from sqlalchemy import update
 from sqlalchemy.exc import DBAPIError
 from src.config.database import DatabaseExceptionError, db_error
 from src.constants import get_app_constants
@@ -31,44 +32,54 @@ class VerifyEmailTokenService:
         self.utils = get_token_utils()
 
     async def validate(self, raw_token: str) -> VerifyEmailToken:
-        """Validate a raw verification token and mark it as consumed.
+        """Validate and atomically consume a raw verification token.
+
+        Claims the token with a single conditional update that matches only an
+        unconsumed, unexpired token, within a single transaction. If no row is
+        claimed, looks up the token to determine why it was invalid.
 
         Args:
-            raw_token: The raw token to validate.
+            raw_token: The raw verification token to validate.
 
         Returns:
-            The matching :class:`VerifyEmailToken`, marked as consumed.
+            The validated VerifyEmailToken
 
         Raises:
             VerifyEmailTokenInvalidError: If no matching token exists, the
-                token has expired, or it was already consumed.
+                token has expired, it was already consumed, or it could not be
+                consumed.
             DatabaseExceptionError: If the database operation fails.
         """
-        token_hash = self.utils.hash_url_token(raw_token=raw_token)
-
-        existing = await self.repository.get_by_token_hash(token_hash=token_hash)
-        if existing is None:
-            raise VerifyEmailTokenInvalidError(reason="token not found")
-
-        if self.utils.check_expiry(expires_at=existing.expires_at):
-            raise VerifyEmailTokenInvalidError(reason="token has expired")
-
-        if existing.consumed:
-            raise VerifyEmailTokenInvalidError(reason="token already consumed")
-
+        hashed = self.utils.hash_url_token(raw_token=raw_token)
+        stmt = (
+            update(VerifyEmailToken)
+            .where(
+                VerifyEmailToken.token_hash == hashed,
+                VerifyEmailToken.consumed == False,  # noqa: E712
+                VerifyEmailToken.expires_at > datetime.datetime.now(tz=datetime.UTC),
+            )
+            .values(consumed=True)
+            .returning(VerifyEmailToken)
+        )
         try:
             async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
-                existing.consumed = True
-                existing = await self.repository.save(token=existing)
+                token = (await self.db.execute(stmt)).scalar_one_or_none()
+                if token is None:
+                    existing = await self.repository.get_by_token_hash(token_hash=hashed)
+                    if existing is None:
+                        raise VerifyEmailTokenInvalidError(reason="token not found")
+                    if self.utils.check_expiry(expires_at=existing.expires_at):
+                        raise VerifyEmailTokenInvalidError(reason="token has expired")
+                    if existing.consumed:
+                        raise VerifyEmailTokenInvalidError(reason="token already consumed")
+                    raise VerifyEmailTokenInvalidError(reason="token could not be consumed")
+                return token
         except DBAPIError as exc:
             extra = db_error(exc)
             logger.exception(
-                f"error marking verify email token with hash {token_hash!s} as consumed",
-                extra={**extra},
+                f"error validating verify email token with hash {hashed!s}", extra={**extra}
             )
             raise DatabaseExceptionError(exc) from exc
-
-        return existing
 
     async def generate(self, u_id: UUID) -> GenerateVerifyEmailTokenResult:
         """Generate a verification token for a user, creating or rotating it.

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from src.config.database import Base, get_async_db
 from src.constants import AppConstants
+from src.token.verify_email.service import VerifyEmailTokenService
 from src.user.models import User
 from src.user.repository import UserRepository
 from testcontainers.community.postgres import PostgresContainer
@@ -121,3 +122,8 @@ async def svaed_user_two(db_session: AsyncSession, user_two: User) -> User:
     await db_session.commit()
     await db_session.refresh(user_two)
     return user_two
+
+
+@pytest.fixture
+def verify_email_service(db_session: AsyncSession) -> VerifyEmailTokenService:
+    return VerifyEmailTokenService(db_session)

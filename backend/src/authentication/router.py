@@ -2,8 +2,12 @@ from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
 from src.authentication.service import AuthService
 from src.email.exceptions import EmailSendError
-from src.token.verify_email.exceptions import VerifyEmailTokenDuplicateError
+from src.token.verify_email.exceptions import (
+    VerifyEmailTokenDuplicateError,
+    VerifyEmailTokenInvalidError,
+)
 from src.user.exceptions import UserAlreadyExistsError
+lazy from src.authentication.annotations import _VerifyEmailTokenQuery
 lazy from src.authentication.schemas.signup import SignupRequest
 lazy from src.config.database import AsyncSessionDep, DatabaseExceptionError
 
@@ -57,6 +61,38 @@ async def signup(db: AsyncSessionDep, signup_request: SignupRequest) -> JSONResp
             content={
                 "message": "Internal Server Error",
             },
+        )
+    except Exception:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
+
+
+@router.post(
+    path="/verify-email",
+    status_code=status.HTTP_200_OK,
+    response_class=JSONResponse,
+    summary="Verify Email",
+    description="Endpoint for verifying a user's email address using a verification token.",
+    response_description="Returns the result of the email verification process.",
+)
+async def verify_email(db: AsyncSessionDep, token: _VerifyEmailTokenQuery) -> JSONResponse:
+    try:
+        await AuthService(db).verify_email(raw_token=token)
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={"message": "Email verified successfully"},
+        )
+    except VerifyEmailTokenInvalidError:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={"message": "Invalid verification token"},
+        )
+    except DatabaseExceptionError:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
         )
     except Exception:
         return JSONResponse(

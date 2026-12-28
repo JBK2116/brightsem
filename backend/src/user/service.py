@@ -1,6 +1,8 @@
 import datetime
 import logging
+lazy from uuid import UUID
 
+from sqlalchemy import update
 from sqlalchemy.exc import DBAPIError
 from src.config.database import DatabaseExceptionError, db_error
 from src.crypto.service import CryptoService
@@ -154,3 +156,41 @@ class UserService:
         ):
             raise UserInvalidCredentialsError(email=email)
         return user
+
+    async def verify_email(self, u_id: UUID) -> User:
+        """
+        Marks a user's email address as verified.
+
+        If the user's email address is already verified, leaves it unchanged
+        and returns the existing user.
+
+        Args:
+            u_id: The UUID of the user to mark as verified.
+
+        Returns:
+            The User instance with ``email_verified_at`` set, or the existing
+            user if their email address was already verified.
+
+        Raises:
+            UserNotFoundError: If no user with the given ID exists.
+            DatabaseExceptionError: If the database operation fails.
+        """
+        stmt = (
+            update(User)
+            .where(User.id == u_id, User.email_verified_at.is_(None))
+            .values(email_verified_at=datetime.datetime.now(tz=datetime.UTC))
+        ).returning(User)
+        try:
+            async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
+                user = (await self.db.execute(stmt)).scalar_one_or_none()
+                if user is None:
+                    # either means the user does not exist or is already verified
+                    existing = await self.user_repository.get_by_id(user_id=u_id)
+                    if not existing:
+                        raise UserNotFoundError(u_id=u_id)
+                    return existing
+                return user
+        except DBAPIError as exc:
+            extra = db_error(exc)
+            logger.exception(f"error verifying email for user with id {u_id}", extra={**extra})
+            raise DatabaseExceptionError(exc) from exc
