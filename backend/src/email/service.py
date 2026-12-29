@@ -50,6 +50,9 @@ class EmailService:
             recipient: The recipient's email address.
             raw_token: The raw reset token to embed in the link.
             expires_at: When the token expires.
+
+        Raises:
+            EmailSendError: If the email fails to send.
         """
         url = self._build_url(path="reset-password", recipient=recipient, raw_token=raw_token)
         await self._send(

@@ -10,6 +10,7 @@ from src.user.exceptions import (
     UserAlreadyExistsError,
     UserInvalidCredentialsError,
     UserNotFoundError,
+    UserNotVerifiedError,
 )
 from src.user.models import User
 from src.user.repository import UserRepository
@@ -194,3 +195,27 @@ class UserService:
             extra = db_error(exc)
             logger.exception(f"error verifying email for user with id {u_id}", extra={**extra})
             raise DatabaseExceptionError(exc) from exc
+
+    async def verify_reset(self, email: str) -> UUID:
+        """
+        Verifies a user exists and has a verified email address, for a password reset.
+
+        Args:
+            email: The email address of the user requesting the reset.
+
+        Returns:
+            The UUID of the verified user.
+
+        Raises:
+            ValueError: If email is empty.
+            UserNotFoundError: If no user with the given email exists.
+            UserNotVerifiedError: If the user's email address has not been verified.
+        """
+        if not email:
+            raise ValueError("email must be provided for reset verification")
+        user = await self.user_repository.get_by_email(email=email)
+        if user is None:
+            raise UserNotFoundError(email=email)
+        if user.email_verified_at is None:
+            raise UserNotVerifiedError(email=email)
+        return user.id

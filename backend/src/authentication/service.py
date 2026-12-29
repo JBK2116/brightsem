@@ -4,9 +4,12 @@ import logging
 from src.authentication.exceptions import ResendVerificationEmailError
 from src.constants import get_app_constants
 from src.crypto.service import CryptoService
+from src.email.exceptions import EmailSendError
 from src.email.service import EmailService
 from src.token.access.service import AccessTokenService
 from src.token.refresh.service import RefreshTokenService
+from src.token.reset_password.exceptions import ResetPasswordTokenCooldownError
+from src.token.reset_password.service import ResetPasswordTokenService
 from src.token.verify_email.exceptions import (
     UserAlreadyVerifiedError,
     VerifyEmailTokenCooldownError,
@@ -14,7 +17,7 @@ from src.token.verify_email.exceptions import (
     VerifyEmailTokenInvalidError,
 )
 from src.token.verify_email.service import VerifyEmailTokenService
-from src.user.exceptions import UserAlreadyExistsError, UserNotFoundError
+from src.user.exceptions import UserAlreadyExistsError, UserNotFoundError, UserNotVerifiedError
 from src.user.service import UserService
 lazy from sqlalchemy.ext.asyncio import AsyncSession
 lazy from src.authentication.schemas.signup import SignupRequest
@@ -30,6 +33,7 @@ class AuthService:
         self.user_service = UserService(db)
         self.crypto_service = CryptoService()
         self.refresh_service = RefreshTokenService(db)
+        self.reset_service = ResetPasswordTokenService(db)
         self.access_service = AccessTokenService()
         self.verify_service = VerifyEmailTokenService(db)
         self.email_service = EmailService()
@@ -138,3 +142,40 @@ class AuthService:
             raise ResendVerificationEmailError(
                 email=email, message="Verification token already exists"
             ) from exc  # this realistically should never happen, but we handle it anyway
+
+    async def forgot_password(self, email: str) -> None:
+        """Send a password reset email to the user with the given email address.
+
+        Verifies the user exists and has a verified email address, generates a
+        reset token, and sends the reset email, all within a single database
+        transaction that is rolled back if any step fails.
+
+        Args:
+            email: The email address of the user requesting the password reset.
+
+        Raises:
+            ResendVerificationEmailError: If the user does not exist, their
+                email address is not verified, a reset token was recently
+                generated (cooldown), or the reset email fails to send.
+        """
+        try:
+            async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
+                user_id = await self.user_service.verify_reset(email=email)
+                token = await self.reset_service.generate(u_id=user_id)
+                expires_at = (
+                    datetime.datetime.now(tz=datetime.UTC)
+                    + constants.RESET_PASSWORD_TOKEN_EXPIRATION
+                )
+                await self.email_service.send_reset_password_email(
+                    recipient=email, raw_token=token.raw_token, expires_at=expires_at
+                )
+        except UserNotFoundError as exc:
+            raise ResendVerificationEmailError(email=email, message="user not found") from exc
+        except UserNotVerifiedError as exc:
+            raise ResendVerificationEmailError(email=email, message="user not verified") from exc
+        except ResetPasswordTokenCooldownError as exc:
+            raise ResendVerificationEmailError(
+                email=email, message="reset password token cooldown"
+            ) from exc
+        except EmailSendError as exc:
+            raise ResendVerificationEmailError(email=email, message="email send error") from exc

@@ -1,3 +1,4 @@
+import datetime
 from uuid import uuid4
 
 import pytest
@@ -7,6 +8,7 @@ from src.user.exceptions import (
     UserAlreadyExistsError,
     UserInvalidCredentialsError,
     UserNotFoundError,
+    UserNotVerifiedError,
 )
 from src.user.models import User
 lazy from sqlalchemy.ext.asyncio import AsyncSession
@@ -155,3 +157,27 @@ async def test_verify_email(
     await db_session.refresh(already_verified_user)
     assert already_verified_user.id == verified_user.id
     assert already_verified_user.email_verified_at == verified_user.email_verified_at
+
+
+async def test_verify_reset(
+    db_session: AsyncSession, user_service: UserService, user_one: User
+) -> None:
+    """
+    Tests checking if a user's account state is valid to receive a reset password token.
+    """
+    with pytest.raises(ValueError):  # noqa: PT011
+        await user_service.verify_reset(email="")
+    with pytest.raises(UserNotFoundError):
+        await user_service.verify_reset(email="invalid-fake-email")
+
+    db_session.add(user_one)
+    await db_session.flush()
+
+    with pytest.raises(UserNotVerifiedError):
+        await user_service.verify_reset(email=user_one.email)
+
+    user_one.email_verified_at = datetime.datetime.now(tz=datetime.UTC)
+    await db_session.flush()
+
+    user_id = await user_service.verify_reset(email=user_one.email)
+    assert user_id == user_one.id

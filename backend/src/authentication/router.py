@@ -140,3 +140,37 @@ async def resend_verification_email(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={"message": "Internal Server Error"},
         )
+
+
+@router.post(
+    path="/forgot-password",
+    status_code=status.HTTP_200_OK,
+    response_class=JSONResponse,
+    summary="Forgot Password",
+    description="Endpoint for initiating the forgot password process.",
+    response_description="Returns the result of the forgot password process.",
+)
+async def forgot_password(
+    db: AsyncSessionDep, payload: ResendVerificationEmailRequest
+) -> JSONResponse:
+    try:
+        await AuthService(db).forgot_password(email=payload.email)
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={"message": "Password reset email sent successfully"},
+        )
+    except ResendVerificationEmailError:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={"message": "Failed to send password reset email"},
+        )
+    except DatabaseExceptionError:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
+    except Exception:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
