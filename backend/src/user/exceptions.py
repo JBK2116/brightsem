@@ -39,3 +39,13 @@ class UserInvalidCredentialsError(Exception):
             self.message = f"user with ID '{u_id}' provided invalid credentials."
         else:
             self.message = "user has invalid credentials."
+
+
+class UserNoPasswordError(Exception):
+    def __init__(self, email: str | None = None, u_id: UUID | None = None) -> None:
+        if email:
+            self.message = f"user with email '{email}' has no password set."
+        elif u_id:
+            self.message = f"user with ID '{u_id}' has no password set."
+        else:
+            self.message = "user has no password set."

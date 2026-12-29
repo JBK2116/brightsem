@@ -17,9 +17,18 @@ from src.token.verify_email.exceptions import (
     VerifyEmailTokenInvalidError,
 )
 from src.token.verify_email.service import VerifyEmailTokenService
-from src.user.exceptions import UserAlreadyExistsError, UserNotFoundError, UserNotVerifiedError
+from src.user.exceptions import (
+    UserAlreadyExistsError,
+    UserInvalidCredentialsError,
+    UserNoPasswordError,
+    UserNotFoundError,
+    UserNotVerifiedError,
+)
+from src.user.schemas import UserResponse
 from src.user.service import UserService
+lazy from fastapi import Response
 lazy from sqlalchemy.ext.asyncio import AsyncSession
+lazy from src.authentication.schemas.login import LoginRequest
 lazy from src.authentication.schemas.signup import SignupRequest
 
 logger = logging.getLogger(__name__)
@@ -179,3 +188,42 @@ class AuthService:
             ) from exc
         except EmailSendError as exc:
             raise ResendVerificationEmailError(email=email, message="email send error") from exc
+
+    async def login(self, response: Response, payload: LoginRequest) -> UserResponse:
+        """Authenticate a user and attach access and refresh tokens as cookies.
+
+        Verifies the user's credentials, generates a new access and refresh
+        token, attaches both to the response as HttpOnly cookies, and returns
+        the user, all within a single database transaction that is rolled back
+        if any step fails.
+
+        Args:
+            response: The FastAPI response object the tokens are attached to.
+            payload: The login request containing the email and password.
+
+        Returns:
+            The authenticated user's serialized response.
+
+        Raises:
+            UserInvalidCredentialsError: If the user does not exist, their email
+                address is not verified, they have no password set, or the
+                password does not match.
+            ValueError: If the email or password is empty.
+            DatabaseExceptionError: If persisting the refresh token fails.
+        """
+        try:
+            async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
+                user = await self.user_service.verify_credentials(
+                    email=payload.email, raw_password=payload.password
+                )
+                refresh_token = await self.refresh_service.generate(u_id=user.id)
+                access_token = self.access_service.generate(u_id=user.id)
+                self.refresh_service.attach(response=response, raw_token=refresh_token)
+                self.access_service.attach(response=response, raw_token=access_token)
+                return UserResponse.model_validate(user)
+        except UserNotFoundError as exc:
+            raise UserInvalidCredentialsError(email=payload.email) from exc
+        except UserNotVerifiedError as exc:
+            raise UserInvalidCredentialsError(email=payload.email) from exc
+        except UserNoPasswordError as exc:
+            raise UserInvalidCredentialsError(email=payload.email) from exc

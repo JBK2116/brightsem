@@ -1,5 +1,6 @@
 import logging
 from typing import Any
+lazy from uuid import UUID
 
 from src.config.settings import get_settings
 from src.constants import get_app_constants
@@ -17,6 +18,17 @@ logger = logging.getLogger(__name__)
 class AccessTokenService:
     def __init__(self) -> None:
         self.token_utils = get_token_utils()
+
+    def generate(self, u_id: UUID) -> str:
+        """Generate a signed access token JWT for a user.
+
+        Args:
+            u_id: UUID of the user the token is issued to.
+
+        Returns:
+            The HS256-signed access token JWT string.
+        """
+        return self.token_utils.generate_access_token(u_id=u_id)
 
     def attach(self, response: Response, raw_token: str) -> None:
         """Attach an access token to the response as an HttpOnly cookie.

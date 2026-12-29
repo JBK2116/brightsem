@@ -31,7 +31,7 @@ class RefreshTokenService:
         self.user_repository = UserRepository(db)
         self.token_utils = get_token_utils()
 
-    async def attach(self, response: Response, raw_token: str) -> None:
+    def attach(self, response: Response, raw_token: str) -> None:
         """Attach a refresh token to the response as an HttpOnly cookie.
 
         Args:

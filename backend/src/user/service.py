@@ -9,6 +9,7 @@ from src.crypto.service import CryptoService
 from src.user.exceptions import (
     UserAlreadyExistsError,
     UserInvalidCredentialsError,
+    UserNoPasswordError,
     UserNotFoundError,
     UserNotVerifiedError,
 )
@@ -141,8 +142,8 @@ class UserService:
 
         Raises:
             UserNotFoundError: If no user with the given email exists.
-            ValueError: If email or raw_password is empty, or if the user has no
-                password set.
+            ValueError: If email or raw_password is empty.
+            UserNoPasswordError: If the user has no password set.
             UserInvalidCredentialsError: If the password does not match.
         """
         if not email or not raw_password:
@@ -151,7 +152,7 @@ class UserService:
         if user is None:
             raise UserNotFoundError(email=email)
         if not user.password_hash:
-            raise ValueError(f"user with email {email} has no password set")
+            raise UserNoPasswordError(email=email)
         if not self.crypto_service.check_password(
             raw_password=raw_password, hashed_password=user.password_hash
         ):

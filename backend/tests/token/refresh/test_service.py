@@ -255,7 +255,7 @@ async def test_attach_sets_refresh_cookie(
     raw_token = token_utils.generate_url_token()
     response = Response()
 
-    await refresh_token_service.attach(response=response, raw_token=raw_token)
+    refresh_token_service.attach(response=response, raw_token=raw_token)
 
     cookie_header = response.headers.get("set-cookie")
     assert cookie_header is not None

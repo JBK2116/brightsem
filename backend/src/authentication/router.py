@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 from fastapi.responses import JSONResponse
 from src.authentication.exceptions import ResendVerificationEmailError
 from src.authentication.service import AuthService
@@ -7,11 +7,13 @@ from src.token.verify_email.exceptions import (
     VerifyEmailTokenDuplicateError,
     VerifyEmailTokenInvalidError,
 )
-from src.user.exceptions import UserAlreadyExistsError
+from src.user.exceptions import UserAlreadyExistsError, UserInvalidCredentialsError
 lazy from src.authentication.annotations import _VerifyEmailTokenQuery
+lazy from src.authentication.schemas.login import LoginRequest
 lazy from src.authentication.schemas.resend_verification_email import ResendVerificationEmailRequest
 lazy from src.authentication.schemas.signup import SignupRequest
 lazy from src.config.database import AsyncSessionDep, DatabaseExceptionError
+lazy from src.user.schemas import UserResponse
 
 router = APIRouter(
     prefix="/auth",
@@ -163,6 +165,39 @@ async def forgot_password(
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
             content={"message": "Failed to send password reset email"},
+        )
+    except DatabaseExceptionError:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
+    except Exception:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
+
+
+@router.post(
+    path="/login",
+    status_code=status.HTTP_200_OK,
+    response_class=JSONResponse,
+    response_model=None,
+    summary="User Login",
+    description="Endpoint for user login",
+    response_description=(
+        "Returns the authenticated user's information along with access and refresh tokens."
+    ),
+)
+async def login(
+    db: AsyncSessionDep, response: Response, payload: LoginRequest
+) -> UserResponse | JSONResponse:
+    try:
+        return await AuthService(db).login(response=response, payload=payload)
+    except UserInvalidCredentialsError:
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"message": "Invalid credentials"},
         )
     except DatabaseExceptionError:
         return JSONResponse(
