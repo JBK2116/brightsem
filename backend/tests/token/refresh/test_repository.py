@@ -19,9 +19,7 @@ async def test_save_refresh_token(
     """
     Tests saving a refresh token using the RefreshTokenRepository.
     """
-    token_hash = token_utils.hash_url_token(
-        raw_token=token_utils.generate_url_token()
-    )  # TODO: replace this with the actual hashing logic
+    token_hash = token_utils.hash_url_token(raw_token=token_utils.generate_url_token())
     token = RefreshToken(
         token_hash=token_hash,
         expires_at=datetime.datetime.now(tz=datetime.UTC) + datetime.timedelta(hours=1),
@@ -103,9 +101,7 @@ async def test_get_by_token_hash(
     """
     Tests fetching a refresh token by its token hash using the RefreshTokenRepository.
     """
-    token_hash = token_utils.hash_url_token(
-        raw_token=token_utils.generate_url_token()
-    )  # TODO: replace this with the actual hashing logic
+    token_hash = token_utils.hash_url_token(raw_token=token_utils.generate_url_token())
     token = RefreshToken(
         token_hash=token_hash,
         expires_at=datetime.datetime.now(tz=datetime.UTC) + datetime.timedelta(hours=1),
@@ -130,9 +126,7 @@ async def test_get_by_user_id(
     """
     Tests fetching a refresh token by its associated user ID using the RefreshTokenRepository.
     """
-    token_hash = token_utils.hash_url_token(
-        raw_token=token_utils.generate_url_token()
-    )  # TODO: replace this with the actual hashing logic
+    token_hash = token_utils.hash_url_token(raw_token=token_utils.generate_url_token())
     token = RefreshToken(
         token_hash=token_hash,
         expires_at=datetime.datetime.now(tz=datetime.UTC) + datetime.timedelta(hours=1),
@@ -155,9 +149,7 @@ async def test_get_by_id(
     """
     Tests fetching a refresh token by its ID using the RefreshTokenRepository.
     """
-    token_hash = token_utils.hash_url_token(
-        raw_token=token_utils.generate_url_token()
-    )  # TODO: replace this with the actual hashing logic
+    token_hash = token_utils.hash_url_token(raw_token=token_utils.generate_url_token())
     token = RefreshToken(
         token_hash=token_hash,
         expires_at=datetime.datetime.now(tz=datetime.UTC) + datetime.timedelta(hours=1),
