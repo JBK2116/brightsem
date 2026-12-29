@@ -2,6 +2,7 @@ import datetime
 import logging
 lazy from uuid import UUID
 
+from sqlalchemy import update
 from sqlalchemy.exc import DBAPIError
 from src.config.database import DatabaseExceptionError, db_error
 from src.constants import get_app_constants
@@ -41,31 +42,36 @@ class ResetPasswordTokenService:
                 token has expired, or it was already consumed.
             DatabaseExceptionError: If the database operation fails.
         """
-        token_hash = self.utils.hash_url_token(raw_token=raw_token)
-
-        existing = await self.repository.get_by_token_hash(token_hash=token_hash)
-        if existing is None:
-            raise ResetPasswordTokenInvalidError(reason="token not found")
-
-        if self.utils.check_expiry(expires_at=existing.expires_at):
-            raise ResetPasswordTokenInvalidError(reason="token has expired")
-
-        if existing.consumed:
-            raise ResetPasswordTokenInvalidError(reason="token already consumed")
-
+        hashed_token = self.utils.hash_url_token(raw_token=raw_token)
         try:
             async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
-                existing.consumed = True
-                existing = await self.repository.save(token=existing)
+                stmt = (
+                    update(ResetPasswordToken)
+                    .where(
+                        ResetPasswordToken.token_hash == hashed_token,
+                        ResetPasswordToken.consumed == False,  # noqa: E712
+                        ResetPasswordToken.expires_at > datetime.datetime.now(tz=datetime.UTC),
+                    )
+                    .values(consumed=True)
+                    .returning(ResetPasswordToken)
+                )
+                token = (await self.db.execute(stmt)).scalar_one_or_none()
+                if token is None:
+                    existing = await self.repository.get_by_token_hash(token_hash=hashed_token)
+                    if existing is None:
+                        raise ResetPasswordTokenInvalidError(reason="token not found")
+                    if self.utils.check_expiry(expires_at=existing.expires_at):
+                        raise ResetPasswordTokenInvalidError(reason="token has expired")
+                    if existing.consumed:
+                        raise ResetPasswordTokenInvalidError(reason="token already consumed")
+                    raise ResetPasswordTokenInvalidError(reason="token validation failed")
         except DBAPIError as exc:
             extra = db_error(exc)
             logger.exception(
-                f"error marking reset password token with hash {token_hash!s} as consumed",
-                extra={**extra},
+                f"error validating reset password token with hash {hashed_token!s}", extra={**extra}
             )
             raise DatabaseExceptionError(exc) from exc
-
-        return existing
+        return token
 
     async def generate(self, u_id: UUID) -> GenerateResetPasswordTokenResult:
         """Generate a reset password token for a user, creating or rotating it.

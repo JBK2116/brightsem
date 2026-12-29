@@ -8,7 +8,7 @@ lazy from src.authentication.schemas.shared import _PasswordField
 constants = get_app_constants()
 
 
-class ResetPassword(BaseModel):
+class ResetPasswordRequest(BaseModel):
     """
     Schema for the reset password request body.
     """
