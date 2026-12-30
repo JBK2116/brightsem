@@ -37,6 +37,27 @@ def test_attach_sets_access_cookie(
     assert cookie["expires"]
 
 
+def test_detach_deletes_access_cookie(access_token_service: AccessTokenService) -> None:
+    """
+    Tests detaching an access token deletes its cookie.
+    """
+    constants = get_app_constants()
+    settings = get_settings()
+    response = Response()
+
+    access_token_service.detach(response=response)
+
+    cookie_header = response.headers.get("set-cookie")
+    assert cookie_header is not None
+    cookie = SimpleCookie(cookie_header)[constants.ACCESS_TOKEN_COOKIE_NAME]
+    assert cookie.value == ""
+    assert cookie["max-age"] == "0"
+    assert cookie["path"] == constants.ACCESS_TOKEN_COOKIE_PATH
+    assert cookie["httponly"] is True
+    assert cookie["samesite"] == "strict"
+    assert bool(cookie["secure"]) is (not settings.IS_DEV)
+
+
 def test_validate_returns_claims(
     access_token_service: AccessTokenService, token_utils: TokenUtils
 ) -> None:

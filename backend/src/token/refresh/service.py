@@ -50,6 +50,20 @@ class RefreshTokenService:
             expires=int(constants.REFRESH_TOKEN_EXPIRATION.total_seconds()),
         )
 
+    def detach(self, response: Response) -> None:
+        """Detach the refresh token cookie from the response.
+
+        Args:
+            response: The FastAPI response object to detach the cookie from.
+        """
+        response.delete_cookie(
+            key=constants.REFRESH_TOKEN_COOKIE_NAME,
+            path=constants.REFRESH_TOKEN_COOKIE_PATH,
+            secure=not settings.IS_DEV,
+            httponly=True,
+            samesite="strict",
+        )
+
     async def generate(self, u_id: UUID) -> str:
         """Generate and persist a refresh token for a verified user.
 
@@ -102,7 +116,9 @@ class RefreshTokenService:
             raise DatabaseExceptionError(exc) from exc
         return raw_token
 
-    async def validate(self, raw_token: str) -> dict[str, Any]:
+    async def validate(
+        self, raw_token: str, option_overrides: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """Validate a raw refresh token and resolve its associated user.
 
         Checks that the token is the active stored token, then verifies the JWT,
@@ -111,6 +127,7 @@ class RefreshTokenService:
 
         Args:
             raw_token: The raw encoded refresh token to validate.
+            option_overrides: A dictionary of options to override the default.
 
         Returns:
             The decoded JWT claims with the ``sub`` claim converted to a UUID.
@@ -120,6 +137,15 @@ class RefreshTokenService:
                 incorrect type or issuer, has an invalid or mismatched subject,
                 belongs to a missing user, or the user's email is not verified.
         """
+        base_options: dict[str, Any] = {
+            "require": ["exp", "iat", "sub", "iss", "type", "jti"],
+            "verify_signature": True,
+            "verify_iat": True,
+            "verify_exp": True,
+            "verify_iss": True,
+        }
+        if option_overrides is not None:
+            base_options.update(option_overrides)
         try:
             existing = await self.repository.get_by_token_hash(
                 token_hash=self.token_utils.hash_url_token(raw_token=raw_token)
@@ -127,13 +153,7 @@ class RefreshTokenService:
             if existing is None:
                 raise InvalidJWTError(reason="token not found")
 
-            options = Options(
-                require=["exp", "iat", "sub", "iss", "type", "jti"],
-                verify_signature=True,
-                verify_iat=True,
-                verify_exp=True,
-                verify_iss=True,
-            )
+            options = Options(**base_options)
             claims = self.token_utils.decode_jwt(token=raw_token, options=options)
             if claims["type"] != constants.REFRESH_TOKEN_COOKIE_TYPE:
                 raise InvalidJWTError(reason="invalid token type claim")
@@ -157,6 +177,27 @@ class RefreshTokenService:
                 "error decoding refresh token",
             )
             raise exc
+
+    async def validate_no_expiry(self, raw_token: str) -> dict[str, Any]:
+        """Validate a raw refresh token without verifying its expiry.
+
+        Delegates to ``validate`` with the ``verify_exp`` option disabled, so
+        an expired token still passes the signature, type, issuer, and subject
+        checks.
+
+        Args:
+            raw_token: The raw encoded refresh token to validate.
+
+        Returns:
+            The decoded JWT claims with the ``sub`` claim converted to a UUID.
+
+        Raises:
+            InvalidJWTError: If the token is not active, invalid, has an
+                incorrect type or issuer, has an invalid or mismatched subject,
+                belongs to a missing user, or the user's email is not verified.
+        """
+        option_overrides = {"verify_exp": False}
+        return await self.validate(raw_token=raw_token, option_overrides=option_overrides)
 
     async def clear(self, u_id: UUID) -> None:
         """Delete the refresh token associated with a user.

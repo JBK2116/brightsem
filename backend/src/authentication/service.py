@@ -28,7 +28,7 @@ from src.user.exceptions import (
 )
 from src.user.schemas import UserResponse
 from src.user.service import UserService
-lazy from fastapi import Response
+lazy from fastapi import Request, Response
 lazy from sqlalchemy.ext.asyncio import AsyncSession
 lazy from src.authentication.schemas.login import LoginRequest
 lazy from src.authentication.schemas.reset_password import ResetPasswordRequest
@@ -253,3 +253,6 @@ class AuthService:
                 u_id=token.user_id, raw_password=payload.password
             )
             return
+
+    async def logout(self, request: Request, response: Response) -> None:
+        pass

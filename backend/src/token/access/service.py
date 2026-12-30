@@ -49,6 +49,20 @@ class AccessTokenService:
             expires=int(constants.ACCESS_TOKEN_EXPIRATION.total_seconds()),
         )
 
+    def detach(self, response: Response) -> None:
+        """Detach the access token cookie from the response.
+
+        Args:
+            response: The FastAPI response object to detach the cookie from.
+        """
+        response.delete_cookie(
+            key=constants.ACCESS_TOKEN_COOKIE_NAME,
+            path=constants.ACCESS_TOKEN_COOKIE_PATH,
+            secure=not settings.IS_DEV,
+            httponly=True,
+            samesite="strict",
+        )
+
     def validate(self, token: str) -> dict[str, Any]:
         """Validate a raw access token and return its decoded claims.
 

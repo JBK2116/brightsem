@@ -159,6 +159,41 @@ async def test_validate_raises_invalid_error_expired(
     assert exc_info.value.reason == "Signature has expired"
 
 
+async def test_validate_no_expiry_accepts_expired_token(
+    refresh_token_repository: RefreshTokenRepository,
+    refresh_token_service: RefreshTokenService,
+    verified_user_one: User,
+) -> None:
+    """
+    Tests validating an expired refresh token without expiry checking succeeds.
+    """
+    settings = get_settings()
+    constants = get_app_constants()
+    expired_at = datetime.datetime.now(tz=datetime.UTC) - datetime.timedelta(minutes=5)
+    raw_token = jwt.encode(
+        payload={
+            "sub": str(verified_user_one.id),
+            "iat": expired_at - constants.REFRESH_TOKEN_EXPIRATION,
+            "type": constants.REFRESH_TOKEN_COOKIE_TYPE,
+            "exp": expired_at,
+            "iss": settings.JWT_ISSUER,
+            "jti": str(uuid4()),
+        },
+        key=settings.JWT_SECRET,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+    token = RefreshToken(
+        token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+        expires_at=expired_at,
+        user_id=verified_user_one.id,
+    )
+    await refresh_token_repository.save(token=token)
+
+    claims = await refresh_token_service.validate_no_expiry(raw_token=raw_token)
+
+    assert claims["sub"] == verified_user_one.id
+
+
 @pytest.mark.parametrize(
     "claim_overrides",
     [
@@ -264,3 +299,24 @@ async def test_attach_sets_refresh_cookie(
     assert cookie["path"] == constants.REFRESH_TOKEN_COOKIE_PATH
     assert cookie["max-age"] == str(int(constants.REFRESH_TOKEN_EXPIRATION.total_seconds()))
     assert cookie["expires"]
+
+
+def test_detach_deletes_refresh_cookie(refresh_token_service: RefreshTokenService) -> None:
+    """
+    Tests detaching a refresh token deletes its cookie.
+    """
+    constants = get_app_constants()
+    settings = get_settings()
+    response = Response()
+
+    refresh_token_service.detach(response=response)
+
+    cookie_header = response.headers.get("set-cookie")
+    assert cookie_header is not None
+    cookie = SimpleCookie(cookie_header)[constants.REFRESH_TOKEN_COOKIE_NAME]
+    assert cookie.value == ""
+    assert cookie["max-age"] == "0"
+    assert cookie["path"] == constants.REFRESH_TOKEN_COOKIE_PATH
+    assert cookie["httponly"] is True
+    assert cookie["samesite"] == "strict"
+    assert bool(cookie["secure"]) is (not settings.IS_DEV)
