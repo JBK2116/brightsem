@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 from src.authentication.exceptions import ResendVerificationEmailError
 from src.authentication.service import AuthService
 from src.email.exceptions import EmailSendError
+from src.token.exceptions import InvalidJWTError
 from src.token.reset_password.exceptions import ResetPasswordTokenInvalidError
 from src.token.verify_email.exceptions import (
     VerifyEmailTokenDuplicateError,
@@ -34,6 +35,7 @@ _ALLOW_LIST_PATHS = [
     "/auth/forgot-password",
     "/auth/reset-password",
     "/auth/logout",
+    "/auth/refresh",
 ]
 
 
@@ -272,6 +274,32 @@ async def logout(db: AsyncSessionDep, request: Request, response: Response) -> R
     try:
         await AuthService(db).logout(request=request, response=response)
         response.status_code = status.HTTP_204_NO_CONTENT
+        return response
+    except DatabaseExceptionError:
+        response.status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+        return response
+    except Exception:
+        response.status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+        return response
+
+
+@router.post(
+    path="/refresh",
+    status_code=status.HTTP_200_OK,
+    response_class=Response,
+    summary="Refresh JWT Tokens",
+    description="Endpoint for refreshing JWT tokens using a valid refresh token.",
+    response_description=(
+        "Returns the new access and refresh tokens if the refresh operation is successful."
+    ),
+)
+async def refresh_token(db: AsyncSessionDep, request: Request, response: Response) -> Response:
+    try:
+        await AuthService(db).refresh(request=request, response=response)
+        response.status_code = status.HTTP_200_OK
+        return response
+    except InvalidJWTError:
+        response.status_code = status.HTTP_401_UNAUTHORIZED
         return response
     except DatabaseExceptionError:
         response.status_code = status.HTTP_500_INTERNAL_SERVER_ERROR

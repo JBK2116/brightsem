@@ -284,6 +284,37 @@ class AuthService:
         finally:
             self.__detach(response=response)
 
+    async def refresh(self, request: Request, response: Response) -> None:
+        """Refresh a user's access and refresh tokens.
+
+        Validates the stored refresh token and, if valid, rotates it and issues
+        a new access token, attaching both to the response as HttpOnly cookies.
+        Rotating the refresh token invalidates the previous one.
+
+        Args:
+            request: The incoming request carrying the refresh token cookie.
+            response: The FastAPI response object the new tokens are attached to.
+
+        Raises:
+            InvalidJWTError: If the refresh token is missing, invalid, expired,
+                or belongs to a missing or unverified user.
+            DatabaseExceptionError: If persisting the new refresh token fails.
+        """
+        raw_token = request.cookies.get(constants.REFRESH_TOKEN_COOKIE_NAME)
+        if raw_token is None:
+            raise InvalidJWTError(reason="missing refresh token")
+        try:
+            async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
+                claims = await self.refresh_service.validate(raw_token=raw_token)
+                new_refresh_token = await self.refresh_service.generate(u_id=claims.sub)
+                new_access_token = self.access_service.generate(u_id=claims.sub)
+                self.refresh_service.attach(response=response, raw_token=new_refresh_token)
+                self.access_service.attach(response=response, raw_token=new_access_token)
+        except UserNotFoundError as exc:
+            raise InvalidJWTError(reason="user not found") from exc
+        except UserNotVerifiedError as exc:
+            raise InvalidJWTError(reason="user not verified") from exc
+
     def __detach(self, response: Response) -> None:
         """
         Helper function to detach both the refresh and access tokens from the response.
