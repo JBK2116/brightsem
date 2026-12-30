@@ -7,6 +7,7 @@ from src.crypto.service import CryptoService
 from src.email.exceptions import EmailSendError
 from src.email.service import EmailService
 from src.token.access.service import AccessTokenService
+from src.token.exceptions import InvalidJWTError
 from src.token.refresh.service import RefreshTokenService
 from src.token.reset_password.exceptions import (
     ResetPasswordTokenCooldownError,
@@ -255,4 +256,37 @@ class AuthService:
             return
 
     async def logout(self, request: Request, response: Response) -> None:
-        pass
+        """Log a user out by revoking their refresh token and clearing cookies.
+
+        Reads the refresh token from the request cookies. If the token is valid,
+        the stored refresh token is deleted and both cookies are detached from
+        the response. Expired tokens are accepted so a user can log out after
+        their session has expired. If the token is missing or invalid, the
+        cookies are still detached, so the client is always logged out.
+
+        Args:
+            request: The incoming request carrying the refresh token cookie.
+            response: The FastAPI response object the cookies are detached from.
+
+        Raises:
+            DatabaseExceptionError: If deleting the refresh token fails.
+        """
+        raw_token = request.cookies.get(constants.REFRESH_TOKEN_COOKIE_NAME)
+        if raw_token is None:
+            self.__detach(response=response)
+            return
+        try:
+            async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
+                claims = await self.refresh_service.validate_no_expiry(raw_token=raw_token)
+                await self.refresh_service.clear(u_id=claims.sub)
+        except InvalidJWTError:
+            pass
+        finally:
+            self.__detach(response=response)
+
+    def __detach(self, response: Response) -> None:
+        """
+        Helper function to detach both the refresh and access tokens from the response.
+        """
+        self.refresh_service.detach(response=response)
+        self.access_service.detach(response=response)

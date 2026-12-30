@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import JSONResponse
 from src.authentication.exceptions import ResendVerificationEmailError
 from src.authentication.service import AuthService
@@ -33,6 +33,7 @@ _ALLOW_LIST_PATHS = [
     "/auth/resend",
     "/auth/forgot-password",
     "/auth/reset-password",
+    "/auth/logout",
 ]
 
 
@@ -257,3 +258,24 @@ async def reset_password(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={"message": "Internal Server Error"},
         )
+
+
+@router.post(
+    path="/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="Logout",
+    description="Endpoint for logging out a user by invalidating their jwt cookies.",
+    response_description=("Returns a message indicating the result of the logout operation."),
+)
+async def logout(db: AsyncSessionDep, request: Request, response: Response) -> Response:
+    try:
+        await AuthService(db).logout(request=request, response=response)
+        response.status_code = status.HTTP_204_NO_CONTENT
+        return response
+    except DatabaseExceptionError:
+        response.status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+        return response
+    except Exception:
+        response.status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+        return response
