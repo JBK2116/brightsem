@@ -4,8 +4,10 @@ from typing import Any
 lazy from uuid import UUID
 
 from jwt.types import Options
+from pydantic import ValidationError
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
+from src.authentication.schemas.token import RefreshClaims
 from src.config.database import DatabaseExceptionError, db_error
 from src.config.settings import get_settings
 from src.constants import get_app_constants
@@ -118,7 +120,7 @@ class RefreshTokenService:
 
     async def validate(
         self, raw_token: str, option_overrides: dict[str, Any] | None = None
-    ) -> dict[str, Any]:
+    ) -> RefreshClaims:
         """Validate a raw refresh token and resolve its associated user.
 
         Checks that the token is the active stored token, then verifies the JWT,
@@ -171,14 +173,19 @@ class RefreshTokenService:
             if user.email_verified_at is None:
                 raise InvalidJWTError(reason="user email not verified")
             claims["sub"] = sub
-            return claims
+            return RefreshClaims.model_validate(claims)
         except InvalidJWTError as exc:
             logger.exception(
                 "error decoding refresh token",
             )
             raise exc
+        except ValidationError as exc:
+            logger.exception(
+                "error validating refresh token claims",
+            )
+            raise InvalidJWTError(reason="invalid claims") from exc
 
-    async def validate_no_expiry(self, raw_token: str) -> dict[str, Any]:
+    async def validate_no_expiry(self, raw_token: str) -> RefreshClaims:
         """Validate a raw refresh token without verifying its expiry.
 
         Delegates to ``validate`` with the ``verify_exp`` option disabled, so

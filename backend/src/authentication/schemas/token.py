@@ -20,3 +20,18 @@ class AccessClaims(BaseModel):
     exp: datetime.datetime
     iss: str
     jti: UUID
+
+
+class RefreshClaims(BaseModel):
+    """
+    Claims contained in a JWT refresh token.
+    """
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    sub: UUID
+    iat: datetime.datetime
+    type: str
+    exp: datetime.datetime
+    iss: str
+    jti: UUID

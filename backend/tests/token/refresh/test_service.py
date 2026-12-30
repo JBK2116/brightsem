@@ -1,7 +1,7 @@
 import datetime
 import hashlib
 from http.cookies import SimpleCookie
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import jwt
 import pytest
@@ -90,7 +90,7 @@ async def test_generate_rotates_existing_token(
         await refresh_token_service.validate(raw_token=first_token)
 
     claims = await refresh_token_service.validate(raw_token=second_token)
-    assert claims["sub"] == verified_user_one.id
+    assert claims.sub == verified_user_one.id
 
 
 async def test_validate_returns_claims(
@@ -105,10 +105,10 @@ async def test_validate_returns_claims(
 
     claims = await refresh_token_service.validate(raw_token=raw_token)
 
-    assert claims["sub"] == verified_user_one.id
-    assert claims["type"] == constants.REFRESH_TOKEN_COOKIE_TYPE
-    assert claims["iss"] == settings.JWT_ISSUER
-    assert isinstance(claims["jti"], str)
+    assert claims.sub == verified_user_one.id
+    assert claims.type == constants.REFRESH_TOKEN_COOKIE_TYPE
+    assert claims.iss == settings.JWT_ISSUER
+    assert isinstance(claims.jti, UUID)
 
 
 async def test_validate_raises_invalid_error_not_found(
@@ -191,7 +191,7 @@ async def test_validate_no_expiry_accepts_expired_token(
 
     claims = await refresh_token_service.validate_no_expiry(raw_token=raw_token)
 
-    assert claims["sub"] == verified_user_one.id
+    assert claims.sub == verified_user_one.id
 
 
 @pytest.mark.parametrize(
