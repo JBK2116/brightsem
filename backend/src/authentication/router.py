@@ -25,6 +25,16 @@ router = APIRouter(
     strict_content_type=True,
 )
 
+# These are the paths that do not require authentication, via the JwtMiddleware.
+_ALLOW_LIST_PATHS = [
+    "/auth/signup",
+    "/auth/login",
+    "/auth/verify-email",
+    "/auth/resend",
+    "/auth/forgot-password",
+    "/auth/reset-password",
+]
+
 
 @router.post(
     "/signup",
