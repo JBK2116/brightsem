@@ -11,7 +11,11 @@ from src.token.verify_email.exceptions import (
     VerifyEmailTokenInvalidError,
 )
 from src.user.exceptions import UserAlreadyExistsError, UserInvalidCredentialsError
-lazy from src.authentication.annotations import _ResetPasswordTokenQuery, _VerifyEmailTokenQuery
+lazy from src.authentication.annotations import (
+    Claims,
+    _ResetPasswordTokenQuery,
+    _VerifyEmailTokenQuery,
+)
 lazy from src.authentication.schemas.login import LoginRequest
 lazy from src.authentication.schemas.resend_verification_email import ResendVerificationEmailRequest
 lazy from src.authentication.schemas.reset_password import ResetPasswordRequest
@@ -319,3 +323,34 @@ async def refresh_token(db: AsyncSessionDep, request: Request, response: Respons
     except Exception:
         response.status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
         return response
+
+
+@router.post(
+    path="/me",
+    status_code=status.HTTP_200_OK,
+    response_class=JSONResponse,
+    response_model=None,
+    summary="Get Current User Details",
+    description="Endpoint for retrieving the details of the currently authenticated user.",
+    response_description=(
+        "Returns the authenticated user's information if the request is successful."
+    ),
+)
+async def get_me(db: AsyncSessionDep, claims: Claims) -> UserResponse | JSONResponse:
+    try:
+        return await AuthService(db).me(claims=claims)
+    except InvalidJWTError:
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"message": "Invalid or expired token"},
+        )
+    except DatabaseExceptionError:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
+    except Exception:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )

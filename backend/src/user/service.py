@@ -251,3 +251,28 @@ class UserService:
             extra = db_error(exc)
             logger.exception(f"error updating password for user with id {u_id}", extra={**extra})
             raise DatabaseExceptionError(exc) from exc
+
+    async def get_me(self, u_id: UUID) -> User:
+        """
+        Retrieves a user by ID.
+
+        Args:
+            u_id: The UUID of the user to retrieve.
+
+        Returns:
+            The retrieved User instance.
+
+        Raises:
+            UserNotFoundError: If no user with the given ID exists.
+            DatabaseExceptionError: If the database operation fails.
+        """
+        try:
+            async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
+                user = await self.user_repository.get_by_id(user_id=u_id)
+                if user is None:
+                    raise UserNotFoundError(u_id=u_id)
+                return user
+        except DBAPIError as exc:
+            extra = db_error(exc)
+            logger.exception(f"error retrieving user with id {u_id}", extra={**extra})
+            raise DatabaseExceptionError(exc) from exc

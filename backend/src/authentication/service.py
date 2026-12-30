@@ -34,6 +34,7 @@ lazy from sqlalchemy.ext.asyncio import AsyncSession
 lazy from src.authentication.schemas.login import LoginRequest
 lazy from src.authentication.schemas.reset_password import ResetPasswordRequest
 lazy from src.authentication.schemas.signup import SignupRequest
+lazy from src.authentication.schemas.token import AccessClaims
 
 logger = logging.getLogger(__name__)
 
@@ -314,6 +315,27 @@ class AuthService:
             raise InvalidJWTError(reason="user not found") from exc
         except UserNotVerifiedError as exc:
             raise InvalidJWTError(reason="user not verified") from exc
+
+    async def me(self, claims: AccessClaims) -> UserResponse:
+        """
+        Return the authenticated user matching the access token claims.
+
+        Args:
+            claims: The validated access token claims identifying the user.
+
+        Returns:
+            The authenticated user's serialized response.
+
+        Raises:
+            InvalidJWTError: If no user exists with the token's subject ID.
+            DatabaseExceptionError: If the database operation fails.
+        """
+        try:
+            async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
+                user = await self.user_service.get_me(u_id=claims.sub)
+                return UserResponse.model_validate(user)
+        except UserNotFoundError as exc:
+            raise InvalidJWTError(reason="user not found") from exc
 
     def __detach(self, response: Response) -> None:
         """
