@@ -17,7 +17,7 @@ async def test_signup_success(
     Tests a successful signup flow.
     """
     body = SignupRequest(email="johndoe@gmail.com", password="securepassword")  # noqa: S106 This is not a real password, just a test case.
-    response = await async_client.post(url="/auth/signup", json=body.model_dump())
+    response = await async_client.post(url="/api/auth/signup", json=body.model_dump())
 
     assert response.status_code == status.HTTP_201_CREATED
 
@@ -44,7 +44,7 @@ async def test_signup_duplicate_email(
     password = "securepassword"  # noqa: S105 This is not a real password, just a test case.
     body = SignupRequest(email=email, password=password)
 
-    response = await async_client.post(url="/auth/signup", json=body.model_dump())
+    response = await async_client.post(url="/api/auth/signup", json=body.model_dump())
     assert response.status_code == status.HTTP_201_CREATED
 
     user_stmt = await db_session.execute(select(User).where(User.email == body.email))
@@ -59,7 +59,7 @@ async def test_signup_duplicate_email(
 
     assert mock_verification_email.await_count == 1
 
-    second_response = await async_client.post(url="/auth/signup", json=body.model_dump())
+    second_response = await async_client.post(url="/api/auth/signup", json=body.model_dump())
     assert second_response.status_code == status.HTTP_409_CONFLICT
 
     assert mock_verification_email.await_count == 1  # no additional email is sent
@@ -70,7 +70,7 @@ async def test_signup_invalid_email(async_client: AsyncClient) -> None:
     Tests that signing up with an invalid email returns a 422 Unprocessable Entity status code.
     """
     response = await async_client.post(
-        url="/auth/signup",
+        url="/api/auth/signup",
         json={"email": "not-an-email", "password": "validpassword123"},
     )
 
@@ -83,7 +83,7 @@ async def test_signup_password_too_short(async_client: AsyncClient) -> None:
     Tests that signing up with an invalid password returns a 422 Unprocessable Entity status code.
     """
     response = await async_client.post(
-        url="/auth/signup",
+        url="/api/auth/signup",
         json={"email": "johndoe@gmail.com", "password": "short"},
     )
 
@@ -96,7 +96,7 @@ async def test_signup_password_too_long(async_client: AsyncClient) -> None:
     Tests that signing up with an invalid password returns a 422 Unprocessable Entity status code.
     """
     response = await async_client.post(
-        url="/auth/signup",
+        url="/api/auth/signup",
         json={"email": "johndoe@gmail.com", "password": "p" * 65},
     )
 
@@ -113,7 +113,7 @@ async def test_signup_email_send_failure(
     body = SignupRequest(email="johndoe@gmail.com", password="securepassword")  # noqa: S106 This is not a real password, just a test case.
     mock_verification_email.side_effect = EmailSendError(recipient=body.email)
 
-    response = await async_client.post(url="/auth/signup", json=body.model_dump())
+    response = await async_client.post(url="/api/auth/signup", json=body.model_dump())
 
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert mock_verification_email.await_count == 1

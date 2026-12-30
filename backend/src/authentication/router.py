@@ -35,14 +35,14 @@ router = APIRouter(
 
 # These are the paths that do not require authentication, via the JwtMiddleware.
 _ALLOW_LIST_PATHS = [
-    "/auth/signup",
-    "/auth/login",
-    "/auth/verify-email",
-    "/auth/resend",
-    "/auth/forgot-password",
-    "/auth/reset-password",
-    "/auth/logout",
-    "/auth/refresh",
+    "/api/auth/signup",
+    "/api/auth/login",
+    "/api/auth/verify-email",
+    "/api/auth/resend",
+    "/api/auth/forgot-password",
+    "/api/auth/reset-password",
+    "/api/auth/logout",
+    "/api/auth/refresh",
 ]
 
 if settings.IS_DEV:

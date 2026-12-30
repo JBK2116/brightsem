@@ -35,7 +35,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.include_router(auth_router)
+app.include_router(auth_router, prefix="/api")
 
 app.add_middleware(middleware_class=JwtMiddleware, access_service=AccessTokenService())
 

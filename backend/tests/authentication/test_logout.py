@@ -48,7 +48,7 @@ async def test_logout_success(
     refresh_token = await RefreshTokenService(db_session).generate(u_id=user.id)
 
     async_client.cookies.set(constants.REFRESH_TOKEN_COOKIE_NAME, refresh_token)
-    response = await async_client.post(url="/auth/logout")
+    response = await async_client.post(url="/api/auth/logout")
 
     assert response.status_code == status.HTTP_204_NO_CONTENT
     token = (
@@ -62,7 +62,7 @@ async def test_logout_without_refresh_cookie(async_client: AsyncClient) -> None:
     """
     Tests logging out without a refresh token cookie still clears the cookies.
     """
-    response = await async_client.post(url="/auth/logout")
+    response = await async_client.post(url="/api/auth/logout")
 
     assert response.status_code == status.HTTP_204_NO_CONTENT
     _assert_cookies_cleared(response)
@@ -79,7 +79,7 @@ async def test_logout_with_invalid_refresh_token(
     unknown_refresh_token = get_token_utils().generate_refresh_token(u_id=user.id)
 
     async_client.cookies.set(constants.REFRESH_TOKEN_COOKIE_NAME, unknown_refresh_token)
-    response = await async_client.post(url="/auth/logout")
+    response = await async_client.post(url="/api/auth/logout")
 
     assert response.status_code == status.HTTP_204_NO_CONTENT
     _assert_cookies_cleared(response)
@@ -117,7 +117,7 @@ async def test_logout_with_expired_refresh_token(
     await db_session.flush()
 
     async_client.cookies.set(constants.REFRESH_TOKEN_COOKIE_NAME, expired_refresh_token)
-    response = await async_client.post(url="/auth/logout")
+    response = await async_client.post(url="/api/auth/logout")
 
     assert response.status_code == status.HTTP_204_NO_CONTENT
     token = (
@@ -144,7 +144,7 @@ async def test_logout_database_error(
     monkeypatch.setattr(RefreshTokenService, "clear", failing_clear)
 
     async_client.cookies.set(constants.REFRESH_TOKEN_COOKIE_NAME, refresh_token)
-    response = await async_client.post(url="/auth/logout")
+    response = await async_client.post(url="/api/auth/logout")
 
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     _assert_cookies_cleared(response)

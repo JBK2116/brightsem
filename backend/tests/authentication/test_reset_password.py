@@ -25,7 +25,7 @@ async def test_reset_password_success(
     ).raw_token
 
     response = await async_client.post(
-        url="/auth/reset-password",
+        url="/api/auth/reset-password",
         params={"token": raw_token},
         json={"password": "newpassword1", "confirm_password": "newpassword1"},
     )
@@ -61,7 +61,7 @@ async def test_reset_password_missing_token(async_client: AsyncClient) -> None:
     Tests that a request without a reset token returns a 422 error.
     """
     response = await async_client.post(
-        url="/auth/reset-password",
+        url="/api/auth/reset-password",
         json={"password": "newpassword1", "confirm_password": "newpassword1"},
     )
 
@@ -76,7 +76,7 @@ async def test_reset_password_invalid_token(
     Tests that an unknown reset token returns a 400 error and leaves the password unchanged.
     """
     response = await async_client.post(
-        url="/auth/reset-password",
+        url="/api/auth/reset-password",
         params={"token": "invalid-token"},
         json={"password": "newpassword1", "confirm_password": "newpassword1"},
     )
@@ -108,7 +108,7 @@ async def test_reset_password_expired_token(
     await db_session.flush()
 
     response = await async_client.post(
-        url="/auth/reset-password",
+        url="/api/auth/reset-password",
         params={"token": raw_token},
         json={"password": "newpassword1", "confirm_password": "newpassword1"},
     )
@@ -138,12 +138,12 @@ async def test_reset_password_reused_token(
 
     body = {"password": "newpassword1", "confirm_password": "newpassword1"}
     first_response = await async_client.post(
-        url="/auth/reset-password", params={"token": raw_token}, json=body
+        url="/api/auth/reset-password", params={"token": raw_token}, json=body
     )
     assert first_response.status_code == status.HTTP_200_OK
 
     second_response = await async_client.post(
-        url="/auth/reset-password", params={"token": raw_token}, json=body
+        url="/api/auth/reset-password", params={"token": raw_token}, json=body
     )
     assert second_response.status_code == status.HTTP_400_BAD_REQUEST
     assert second_response.json() == {"message": "Invalid reset token"}
@@ -162,7 +162,7 @@ async def test_reset_password_mismatched_passwords(async_client: AsyncClient) ->
     Tests that mismatched passwords return a 422 error.
     """
     response = await async_client.post(
-        url="/auth/reset-password",
+        url="/api/auth/reset-password",
         params={"token": "some-token"},
         json={"password": "newpassword1", "confirm_password": "differentpassword1"},
     )
@@ -176,7 +176,7 @@ async def test_reset_password_password_too_short(async_client: AsyncClient) -> N
     Tests that a password shorter than the minimum length returns a 422 error.
     """
     response = await async_client.post(
-        url="/auth/reset-password",
+        url="/api/auth/reset-password",
         params={"token": "some-token"},
         json={"password": "short", "confirm_password": "short"},
     )
@@ -205,7 +205,7 @@ async def test_reset_password_database_error_rolls_back(
     monkeypatch.setattr(UserService, "update_password", failing_update_password)
 
     response = await async_client.post(
-        url="/auth/reset-password",
+        url="/api/auth/reset-password",
         params={"token": raw_token},
         json={"password": "newpassword1", "confirm_password": "newpassword1"},
     )

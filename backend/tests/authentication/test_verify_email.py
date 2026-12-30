@@ -24,7 +24,7 @@ async def test_verify_email_success(
     """
     token = await verify_email_service.generate(u_id=saved_user_one.id)
 
-    response = await async_client.post(url=f"/auth/verify-email?token={token.raw_token}")
+    response = await async_client.post(url=f"/api/auth/verify-email?token={token.raw_token}")
     assert response.status_code == status.HTTP_200_OK
     assert response.json() == {"message": "Email verified successfully"}
 
@@ -47,7 +47,7 @@ async def test_verify_email_missing_token(async_client: AsyncClient) -> None:
     """
     Tests that a request without a verification token returns a 422 error.
     """
-    response = await async_client.post(url="/auth/verify-email")
+    response = await async_client.post(url="/api/auth/verify-email")
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
@@ -58,7 +58,9 @@ async def test_verify_email_invalid_token(
     """
     Tests that an unknown verification token returns a 400 error and leaves the user unverified.
     """
-    response = await async_client.post(url="/auth/verify-email", params={"token": "invalid-token"})
+    response = await async_client.post(
+        url="/api/auth/verify-email", params={"token": "invalid-token"}
+    )
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json() == {"message": "Invalid verification token"}
@@ -83,7 +85,7 @@ async def test_verify_email_expired_token(
     db_session.add(token)
     await db_session.flush()
 
-    response = await async_client.post(url="/auth/verify-email", params={"token": raw_token})
+    response = await async_client.post(url="/api/auth/verify-email", params={"token": raw_token})
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json() == {"message": "Invalid verification token"}
@@ -106,12 +108,12 @@ async def test_verify_email_reused_token(
     result = await verify_email_service.generate(u_id=saved_user_one.id)
 
     first_response = await async_client.post(
-        url="/auth/verify-email", params={"token": result.raw_token}
+        url="/api/auth/verify-email", params={"token": result.raw_token}
     )
     assert first_response.status_code == status.HTTP_200_OK
 
     second_response = await async_client.post(
-        url="/auth/verify-email", params={"token": result.raw_token}
+        url="/api/auth/verify-email", params={"token": result.raw_token}
     )
     assert second_response.status_code == status.HTTP_400_BAD_REQUEST
     assert second_response.json() == {"message": "Invalid verification token"}
@@ -139,7 +141,9 @@ async def test_verify_email_already_verified_user(
     saved_user_one.email_verified_at = verified_at
     await db_session.flush()
 
-    response = await async_client.post(url="/auth/verify-email", params={"token": result.raw_token})
+    response = await async_client.post(
+        url="/api/auth/verify-email", params={"token": result.raw_token}
+    )
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json() == {"message": "Email verified successfully"}
@@ -175,7 +179,9 @@ async def test_verify_email_database_error_rolls_back(
 
     monkeypatch.setattr(UserService, "verify_email", failing_verify_email)
 
-    response = await async_client.post(url="/auth/verify-email", params={"token": result.raw_token})
+    response = await async_client.post(
+        url="/api/auth/verify-email", params={"token": result.raw_token}
+    )
 
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert response.json() == {"message": "Internal Server Error"}

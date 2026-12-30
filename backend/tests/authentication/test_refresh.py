@@ -39,7 +39,7 @@ async def test_refresh_success(
     old_refresh_token = await RefreshTokenService(db_session).generate(u_id=user.id)
 
     async_client.cookies.set(constants.REFRESH_TOKEN_COOKIE_NAME, old_refresh_token)
-    response = await async_client.post(url="/auth/refresh")
+    response = await async_client.post(url="/api/auth/refresh")
 
     assert response.status_code == status.HTTP_200_OK
     new_refresh_token = response.cookies.get(constants.REFRESH_TOKEN_COOKIE_NAME)
@@ -59,7 +59,7 @@ async def test_refresh_without_refresh_cookie(async_client: AsyncClient) -> None
     """
     Tests refreshing without a refresh token returns a 401.
     """
-    response = await async_client.post(url="/auth/refresh")
+    response = await async_client.post(url="/api/auth/refresh")
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -75,7 +75,7 @@ async def test_refresh_with_invalid_refresh_token(
     unknown_refresh_token = get_token_utils().generate_refresh_token(u_id=user.id)
 
     async_client.cookies.set(constants.REFRESH_TOKEN_COOKIE_NAME, unknown_refresh_token)
-    response = await async_client.post(url="/auth/refresh")
+    response = await async_client.post(url="/api/auth/refresh")
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -112,7 +112,7 @@ async def test_refresh_with_expired_refresh_token(
     await db_session.flush()
 
     async_client.cookies.set(constants.REFRESH_TOKEN_COOKIE_NAME, expired_refresh_token)
-    response = await async_client.post(url="/auth/refresh")
+    response = await async_client.post(url="/api/auth/refresh")
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -134,6 +134,6 @@ async def test_refresh_database_error(
     monkeypatch.setattr(RefreshTokenService, "generate", failing_generate)
 
     async_client.cookies.set(constants.REFRESH_TOKEN_COOKIE_NAME, refresh_token)
-    response = await async_client.post(url="/auth/refresh")
+    response = await async_client.post(url="/api/auth/refresh")
 
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR

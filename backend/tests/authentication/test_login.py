@@ -42,7 +42,7 @@ async def test_login_success(
     user = await _create_verified_user_with_password(db_session, email=email, raw_password=password)
 
     response = await async_client.post(
-        url="/auth/login", json={"email": email, "password": password}
+        url="/api/auth/login", json={"email": email, "password": password}
     )
 
     assert response.status_code == status.HTTP_200_OK
@@ -76,7 +76,7 @@ async def test_login_wrong_password(
     await _create_verified_user_with_password(db_session, email=email, raw_password=password)
 
     response = await async_client.post(
-        url="/auth/login", json={"email": email, "password": wrong_password}
+        url="/api/auth/login", json={"email": email, "password": wrong_password}
     )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
@@ -96,7 +96,7 @@ async def test_login_user_not_found(
     Tests that an unknown email returns a 401 without setting cookies or a token.
     """
     response = await async_client.post(
-        url="/auth/login",
+        url="/api/auth/login",
         json={"email": "missing@example.com", "password": "securepassword"},
     )
 
@@ -123,7 +123,7 @@ async def test_login_user_not_verified(
     await db_session.flush()
 
     response = await async_client.post(
-        url="/auth/login", json={"email": email, "password": password}
+        url="/api/auth/login", json={"email": email, "password": password}
     )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
@@ -152,7 +152,7 @@ async def test_login_user_no_password(
     await db_session.flush()
 
     response = await async_client.post(
-        url="/auth/login",
+        url="/api/auth/login",
         json={"email": email, "password": "securepassword"},
     )
 
@@ -183,7 +183,7 @@ async def test_login_database_error(
     monkeypatch.setattr(RefreshTokenService, "generate", failing_generate)
 
     response = await async_client.post(
-        url="/auth/login", json={"email": email, "password": password}
+        url="/api/auth/login", json={"email": email, "password": password}
     )
 
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
@@ -200,7 +200,7 @@ async def test_login_invalid_email(async_client: AsyncClient) -> None:
     Tests that an invalid email returns a 422 without setting cookies.
     """
     response = await async_client.post(
-        url="/auth/login",
+        url="/api/auth/login",
         json={"email": "not-an-email", "password": "securepassword"},
     )
 
@@ -213,7 +213,7 @@ async def test_login_password_too_short(async_client: AsyncClient) -> None:
     Tests that a too-short password returns a 422 without setting cookies.
     """
     response = await async_client.post(
-        url="/auth/login", json={"email": "johndoe@gmail.com", "password": "short"}
+        url="/api/auth/login", json={"email": "johndoe@gmail.com", "password": "short"}
     )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT

@@ -33,7 +33,7 @@ async def test_forgot_password_success(
     user = await _create_verified_user(db_session, email=email)
     user_id = user.id
 
-    response = await async_client.post(url="/auth/forgot-password", json={"email": email})
+    response = await async_client.post(url="/api/auth/forgot-password", json={"email": email})
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json() == {"message": "Password reset email sent successfully"}
@@ -71,7 +71,7 @@ async def test_forgot_password_rotates_after_cooldown(
     )
     await db_session.flush()
 
-    response = await async_client.post(url="/auth/forgot-password", json={"email": email})
+    response = await async_client.post(url="/api/auth/forgot-password", json={"email": email})
 
     assert response.status_code == status.HTTP_200_OK
     mock_reset_password_email.assert_awaited_once()
@@ -107,7 +107,7 @@ async def test_forgot_password_cooldown(
     result.db_token.created_at = datetime.datetime.now(tz=datetime.UTC)
     await db_session.flush()
 
-    response = await async_client.post(url="/auth/forgot-password", json={"email": email})
+    response = await async_client.post(url="/api/auth/forgot-password", json={"email": email})
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json() == {"message": "Failed to send password reset email"}
@@ -135,7 +135,7 @@ async def test_forgot_password_user_not_verified(
     db_session.add(user)
     await db_session.flush()
 
-    response = await async_client.post(url="/auth/forgot-password", json={"email": email})
+    response = await async_client.post(url="/api/auth/forgot-password", json={"email": email})
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json() == {"message": "Failed to send password reset email"}
@@ -154,7 +154,7 @@ async def test_forgot_password_user_not_found(
     Tests that requesting a reset for an unknown email returns a 400 without sending an email.
     """
     response = await async_client.post(
-        url="/auth/forgot-password", json={"email": "missing@example.com"}
+        url="/api/auth/forgot-password", json={"email": "missing@example.com"}
     )
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
@@ -182,7 +182,7 @@ async def test_forgot_password_database_error(
 
     monkeypatch.setattr(ResetPasswordTokenService, "generate", failing_generate)
 
-    response = await async_client.post(url="/auth/forgot-password", json={"email": email})
+    response = await async_client.post(url="/api/auth/forgot-password", json={"email": email})
 
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert response.json() == {"message": "Internal Server Error"}
@@ -196,7 +196,9 @@ async def test_forgot_password_invalid_email(
     """
     Tests that an invalid email returns a 422 error without sending an email.
     """
-    response = await async_client.post(url="/auth/forgot-password", json={"email": "not-an-email"})
+    response = await async_client.post(
+        url="/api/auth/forgot-password", json={"email": "not-an-email"}
+    )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     assert "email" in response.json()["errors"]
@@ -218,7 +220,7 @@ async def test_forgot_password_email_send_failure_rolls_back(
     await _create_verified_user(db_session, email=email)
     mock_reset_password_email.side_effect = EmailSendError(recipient=email)
 
-    response = await async_client.post(url="/auth/forgot-password", json={"email": email})
+    response = await async_client.post(url="/api/auth/forgot-password", json={"email": email})
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json() == {"message": "Failed to send password reset email"}
