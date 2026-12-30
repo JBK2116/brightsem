@@ -220,3 +220,34 @@ class UserService:
         if user.email_verified_at is None:
             raise UserNotVerifiedError(email=email)
         return user.id
+
+    async def update_password(self, u_id: UUID, raw_password: str) -> User:
+        """
+        Updates a user's password.
+
+        Args:
+            u_id: The UUID of the user whose password is to be updated.
+            raw_password: The new password in plain text.
+
+        Returns:
+            The updated User instance.
+
+        Raises:
+            ValueError: If raw_password is empty.
+            UserNotFoundError: If no user with the given ID exists.
+            DatabaseExceptionError: If the database operation fails.
+        """
+        if not raw_password:
+            raise ValueError("password must be provided for password update")
+        hashed = self.crypto_service.hash_password(password=raw_password)
+        try:
+            async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
+                user = await self.user_repository.get_by_id(user_id=u_id)
+                if user is None:
+                    raise UserNotFoundError(u_id=u_id)
+                user.password_hash = hashed
+                return await self.user_repository.save(user)
+        except DBAPIError as exc:
+            extra = db_error(exc)
+            logger.exception(f"error updating password for user with id {u_id}", extra={**extra})
+            raise DatabaseExceptionError(exc) from exc

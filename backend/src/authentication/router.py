@@ -3,14 +3,16 @@ from fastapi.responses import JSONResponse
 from src.authentication.exceptions import ResendVerificationEmailError
 from src.authentication.service import AuthService
 from src.email.exceptions import EmailSendError
+from src.token.reset_password.exceptions import ResetPasswordTokenInvalidError
 from src.token.verify_email.exceptions import (
     VerifyEmailTokenDuplicateError,
     VerifyEmailTokenInvalidError,
 )
 from src.user.exceptions import UserAlreadyExistsError, UserInvalidCredentialsError
-lazy from src.authentication.annotations import _VerifyEmailTokenQuery
+lazy from src.authentication.annotations import _ResetPasswordTokenQuery, _VerifyEmailTokenQuery
 lazy from src.authentication.schemas.login import LoginRequest
 lazy from src.authentication.schemas.resend_verification_email import ResendVerificationEmailRequest
+lazy from src.authentication.schemas.reset_password import ResetPasswordRequest
 lazy from src.authentication.schemas.signup import SignupRequest
 lazy from src.config.database import AsyncSessionDep, DatabaseExceptionError
 lazy from src.user.schemas import UserResponse
@@ -198,6 +200,42 @@ async def login(
         return JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
             content={"message": "Invalid credentials"},
+        )
+    except DatabaseExceptionError:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
+    except Exception:
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"message": "Internal Server Error"},
+        )
+
+
+@router.post(
+    path="/reset-password",
+    status_code=status.HTTP_200_OK,
+    response_class=JSONResponse,
+    summary="Reset Password",
+    description="Endpoint for resetting a user's password using a reset password token.",
+    response_description=(
+        "Returns the result of the password reset process, whether the operation was successful."
+    ),
+)
+async def reset_password(
+    db: AsyncSessionDep, payload: ResetPasswordRequest, token: _ResetPasswordTokenQuery
+) -> JSONResponse:
+    try:
+        await AuthService(db).reset_password(payload=payload, raw_token=token)
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={"message": "Password reset successfully"},
+        )
+    except ResetPasswordTokenInvalidError:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={"message": "Invalid reset token"},
         )
     except DatabaseExceptionError:
         return JSONResponse(

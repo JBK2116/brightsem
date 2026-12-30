@@ -181,3 +181,47 @@ async def test_verify_reset(
 
     user_id = await user_service.verify_reset(email=user_one.email)
     assert user_id == user_one.id
+
+
+async def test_update_password(
+    db_session: AsyncSession, user_service: UserService, user_one: User
+) -> None:
+    """
+    Tests updating a user's password using the UserService.
+    """
+    with pytest.raises(ValueError):  # noqa: PT011
+        await user_service.update_password(u_id=uuid4(), raw_password="")
+
+    with pytest.raises(UserNotFoundError):
+        await user_service.update_password(
+            u_id=uuid4(),
+            raw_password="newpassword",  # noqa: S106 This is not a real password
+        )
+
+    created_user = await user_service.create_email_user(
+        email=user_one.email,
+        raw_password="securepassword",  # noqa: S106 This is not a real password
+    )
+    await db_session.refresh(created_user)
+    original_password_hash = created_user.password_hash
+
+    updated_user = await user_service.update_password(
+        u_id=created_user.id,
+        raw_password="newpassword",  # noqa: S106 This is not a real password
+    )
+    await db_session.refresh(updated_user)
+
+    assert updated_user.id == created_user.id
+    assert updated_user.password_hash != original_password_hash
+
+    with pytest.raises(UserInvalidCredentialsError):
+        await user_service.verify_credentials(
+            email=user_one.email,
+            raw_password="securepassword",  # noqa: S106 This is not a real password
+        )
+
+    verified_user = await user_service.verify_credentials(
+        email=user_one.email,
+        raw_password="newpassword",  # noqa: S106 This is not a real password
+    )
+    assert verified_user.id == created_user.id

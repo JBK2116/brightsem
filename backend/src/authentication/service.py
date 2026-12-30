@@ -8,7 +8,9 @@ from src.email.exceptions import EmailSendError
 from src.email.service import EmailService
 from src.token.access.service import AccessTokenService
 from src.token.refresh.service import RefreshTokenService
-from src.token.reset_password.exceptions import ResetPasswordTokenCooldownError
+from src.token.reset_password.exceptions import (
+    ResetPasswordTokenCooldownError,
+)
 from src.token.reset_password.service import ResetPasswordTokenService
 from src.token.verify_email.exceptions import (
     UserAlreadyVerifiedError,
@@ -29,6 +31,7 @@ from src.user.service import UserService
 lazy from fastapi import Response
 lazy from sqlalchemy.ext.asyncio import AsyncSession
 lazy from src.authentication.schemas.login import LoginRequest
+lazy from src.authentication.schemas.reset_password import ResetPasswordRequest
 lazy from src.authentication.schemas.signup import SignupRequest
 
 logger = logging.getLogger(__name__)
@@ -227,3 +230,26 @@ class AuthService:
             raise UserInvalidCredentialsError(email=payload.email) from exc
         except UserNoPasswordError as exc:
             raise UserInvalidCredentialsError(email=payload.email) from exc
+
+    async def reset_password(self, payload: ResetPasswordRequest, raw_token: str) -> None:
+        """Reset a user's password using a raw reset token.
+
+        Validates the reset token and, if valid, updates the user's password,
+        all within a single database transaction that is rolled back if any
+        step fails.
+
+        Args:
+            payload: The reset request containing the new password.
+            raw_token: The raw reset token from the reset link.
+
+        Raises:
+            ResetPasswordTokenInvalidError: If the token does not exist, has
+                expired, or was already consumed.
+            DatabaseExceptionError: If a database operation fails.
+        """
+        async with self.db.begin_nested() if self.db.in_transaction() else self.db.begin():
+            token = await self.reset_service.validate(raw_token=raw_token)
+            _ = await self.user_service.update_password(
+                u_id=token.user_id, raw_password=payload.password
+            )
+            return
