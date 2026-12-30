@@ -23,7 +23,17 @@ async def lifespan(app: FastAPI) -> AsyncGeneratorType:
     # teardown tasks
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(
+    title="Brightsem API",
+    description="Brightsem API for application functionality.",
+    version="0.0.1",
+    contact={
+        "name": "Brightsem Team",
+        "email": "support@brightsem.com",
+        "url": "https://brightsem.com/contact",
+    },
+    lifespan=lifespan,
+)
 
 app.include_router(auth_router)
 

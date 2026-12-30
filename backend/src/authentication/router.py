@@ -2,6 +2,7 @@ from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import JSONResponse
 from src.authentication.exceptions import ResendVerificationEmailError
 from src.authentication.service import AuthService
+from src.config.settings import get_settings
 from src.email.exceptions import EmailSendError
 from src.token.exceptions import InvalidJWTError
 from src.token.reset_password.exceptions import ResetPasswordTokenInvalidError
@@ -17,6 +18,8 @@ lazy from src.authentication.schemas.reset_password import ResetPasswordRequest
 lazy from src.authentication.schemas.signup import SignupRequest
 lazy from src.config.database import AsyncSessionDep, DatabaseExceptionError
 lazy from src.user.schemas import UserResponse
+
+settings = get_settings()
 
 router = APIRouter(
     prefix="/auth",
@@ -37,6 +40,15 @@ _ALLOW_LIST_PATHS = [
     "/auth/logout",
     "/auth/refresh",
 ]
+
+if settings.IS_DEV:
+    _EXTRA_PATHS = [
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+        "/docs/oauth2-redirect",
+    ]
+    _ALLOW_LIST_PATHS.extend(_EXTRA_PATHS)
 
 
 @router.post(
