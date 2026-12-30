@@ -3,6 +3,7 @@ import logging
 from typing import Any
 lazy from uuid import UUID
 
+from jwt.types import Options
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 from src.config.database import DatabaseExceptionError, db_error
@@ -125,13 +126,21 @@ class RefreshTokenService:
             )
             if existing is None:
                 raise InvalidJWTError(reason="token not found")
-            claims = self.token_utils.decode_jwt(token=raw_token)
-            if claims.get("type", None) != constants.REFRESH_TOKEN_COOKIE_TYPE:
+
+            options = Options(
+                require=["exp", "iat", "sub", "iss", "type", "jti"],
+                verify_signature=True,
+                verify_iat=True,
+                verify_exp=True,
+                verify_iss=True,
+            )
+            claims = self.token_utils.decode_jwt(token=raw_token, options=options)
+            if claims["type"] != constants.REFRESH_TOKEN_COOKIE_TYPE:
                 raise InvalidJWTError(reason="invalid token type claim")
-            iss = claims.get("iss", None)
-            if iss is None or iss != settings.JWT_ISSUER:
-                raise InvalidJWTError(reason="invalid issuer claim")
-            sub = self.token_utils.parse_subject(sub=claims.get("sub", None))
+            jti = self.token_utils.parse_claim_uuid(claim=claims["jti"])
+            if jti is None:
+                raise InvalidJWTError(reason="invalid jti claim")
+            sub = self.token_utils.parse_claim_uuid(claim=claims["sub"])
             if sub is None:
                 raise InvalidJWTError(reason="invalid subject claim")
             if sub != existing.user_id:

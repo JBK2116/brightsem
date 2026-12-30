@@ -2,6 +2,7 @@ import logging
 from typing import Any
 lazy from uuid import UUID
 
+from jwt.types import Options
 from src.config.settings import get_settings
 from src.constants import get_app_constants
 from src.token.exceptions import InvalidJWTError
@@ -65,14 +66,22 @@ class AccessTokenService:
                 type, issuer, or subject claim is invalid.
         """
         try:
-            claims = self.token_utils.decode_jwt(token=token)
-            if claims.get("type", None) != constants.ACCESS_TOKEN_COOKIE_TYPE:
+            options = Options(
+                require=["exp", "iat", "sub", "iss", "type", "jti"],
+                verify_signature=True,
+                verify_iat=True,
+                verify_exp=True,
+                verify_iss=True,
+            )
+            claims = self.token_utils.decode_jwt(token=token, options=options)
+            if claims["type"] != constants.ACCESS_TOKEN_COOKIE_TYPE:
                 raise InvalidJWTError(reason="invalid token type claim")
-            if claims.get("iss", None) != settings.JWT_ISSUER:
-                raise InvalidJWTError(reason="invalid issuer claim")
-            sub = self.token_utils.parse_subject(sub=claims.get("sub", None))
+            sub = self.token_utils.parse_claim_uuid(claim=claims["sub"])
             if sub is None:
                 raise InvalidJWTError(reason="invalid subject claim")
+            jti = self.token_utils.parse_claim_uuid(claim=claims["jti"])
+            if jti is None:
+                raise InvalidJWTError(reason="invalid jti claim")
             claims["sub"] = sub
             return claims
         except InvalidJWTError as exc:

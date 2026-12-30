@@ -91,18 +91,18 @@ def test_calculate_remaining_cooldown(token_utils: TokenUtils) -> None:
     )  # we never return a negative value, 0 indicates that the cooldown has elapsed
 
 
-def test_parse_subject(token_utils: TokenUtils) -> None:
+def test_parse_claim_uuid(token_utils: TokenUtils) -> None:
     """
     Tests parsing a JWT subject claim into a UUID using TokenUtils.
     """
 
     valid_uuid = uuid4()
-    assert token_utils.parse_subject(str(valid_uuid)) == valid_uuid
+    assert token_utils.parse_claim_uuid(str(valid_uuid)) == valid_uuid
 
     invalid_uuid_str = "invalid-uuid-string"
-    assert token_utils.parse_subject(invalid_uuid_str) is None
+    assert token_utils.parse_claim_uuid(invalid_uuid_str) is None
 
-    assert token_utils.parse_subject(None) is None
+    assert token_utils.parse_claim_uuid(None) is None
 
 
 def test_generate_refresh_token(token_utils: TokenUtils) -> None:

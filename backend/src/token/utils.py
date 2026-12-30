@@ -9,6 +9,7 @@ import jwt
 from src.config.settings import get_settings
 from src.constants import get_app_constants
 from src.token.exceptions import InvalidJWTError
+lazy from jwt.types import Options
 
 settings = get_settings()
 
@@ -49,7 +50,7 @@ class TokenUtils:
             algorithm=settings.JWT_ALGORITHM,
         )
 
-    def decode_jwt(self, token: str) -> dict[str, Any]:
+    def decode_jwt(self, token: str, options: Options | None = None) -> dict[str, Any]:
         """Decode and verify an access or refresh token JWT.
 
         Validates the token's signature, algorithm, and time-based claims using
@@ -66,7 +67,11 @@ class TokenUtils:
         """
         try:
             return jwt.decode(
-                jwt=token, key=settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM]
+                jwt=token,
+                key=settings.JWT_SECRET,
+                algorithms=[settings.JWT_ALGORITHM],
+                options=options,
+                issuer=settings.JWT_ISSUER,
             )
         except jwt.InvalidTokenError as exc:
             raise InvalidJWTError(reason=str(exc)) from exc
@@ -149,19 +154,19 @@ class TokenUtils:
         remaining = (created_at + cooldown) - now
         return max(0, int(remaining.total_seconds()))
 
-    def parse_subject(self, sub: str | None) -> UUID | None:
-        """Parse a JWT subject claim into a UUID.
+    def parse_claim_uuid(self, claim: str | None) -> UUID | None:
+        """Parse a JWT claim value into a UUID.
 
         Args:
-            sub: The ``sub`` claim value to parse, or None when missing.
+            claim: The ``claim`` value to parse, or None when missing.
 
         Returns:
-            The parsed UUID, or None if ``sub`` is missing or not a valid UUID string.
+            The parsed UUID, or None if the value is missing or not a valid UUID string.
         """
-        if sub is None:
+        if claim is None:
             return None
         try:
-            return UUID(sub)
+            return UUID(claim)
         except ValueError:
             return None
 

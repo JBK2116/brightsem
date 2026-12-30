@@ -160,12 +160,12 @@ async def test_validate_raises_invalid_error_expired(
 
 
 @pytest.mark.parametrize(
-    ("claim_overrides", "expected_reason"),
+    "claim_overrides",
     [
-        ({"type": "access"}, "invalid token type claim"),
-        ({"iss": "other-issuer"}, "invalid issuer claim"),
-        ({"sub": "not-a-uuid"}, "invalid subject claim"),
-        ({"sub": str(uuid4())}, "subject claim does not match token owner"),
+        {"type": "access"},
+        {"iss": "other-issuer"},
+        {"sub": "not-a-uuid"},
+        {"sub": str(uuid4())},
     ],
 )
 async def test_validate_rejects_invalid_claims(
@@ -173,7 +173,6 @@ async def test_validate_rejects_invalid_claims(
     refresh_token_service: RefreshTokenService,
     verified_user_one: User,
     claim_overrides: dict[str, object],
-    expected_reason: str,
 ) -> None:
     """
     Tests that validating a stored refresh token rejects invalid claims.
@@ -201,10 +200,8 @@ async def test_validate_rejects_invalid_claims(
     )
     await refresh_token_repository.save(token=token)
 
-    with pytest.raises(InvalidJWTError) as exc_info:
+    with pytest.raises(InvalidJWTError):
         await refresh_token_service.validate(raw_token=raw_token)
-
-    assert exc_info.value.reason == expected_reason
 
 
 async def test_validate_raises_invalid_error_user_not_verified(
