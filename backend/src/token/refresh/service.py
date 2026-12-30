@@ -7,13 +7,13 @@ from jwt.types import Options
 from pydantic import ValidationError
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
-from src.authentication.schemas.token import RefreshClaims
 from src.config.database import DatabaseExceptionError, db_error
 from src.config.settings import get_settings
 from src.constants import get_app_constants
 from src.token.exceptions import InvalidJWTError
 from src.token.refresh.models import RefreshToken
 from src.token.refresh.repository import RefreshTokenRepository
+from src.token.schemas import RefreshClaims
 from src.token.utils import get_token_utils
 from src.user.exceptions import UserNotFoundError, UserNotVerifiedError
 from src.user.repository import UserRepository

@@ -34,7 +34,7 @@ lazy from sqlalchemy.ext.asyncio import AsyncSession
 lazy from src.authentication.schemas.login import LoginRequest
 lazy from src.authentication.schemas.reset_password import ResetPasswordRequest
 lazy from src.authentication.schemas.signup import SignupRequest
-lazy from src.authentication.schemas.token import AccessClaims
+lazy from src.token.schemas import AccessClaims
 
 logger = logging.getLogger(__name__)
 

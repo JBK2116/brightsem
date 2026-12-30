@@ -3,8 +3,8 @@ from fastapi.requests import HTTPConnection
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from src.authentication.router import _ALLOW_LIST_PATHS
-from src.authentication.schemas.token import AccessClaims
 from src.token.exceptions import InvalidJWTError
+from src.token.schemas import AccessClaims
 lazy from src.token.access.service import AccessTokenService
 lazy from starlette.types import ASGIApp, Receive, Scope, Send
 

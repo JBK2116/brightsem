@@ -12,7 +12,6 @@ from src.token.verify_email.exceptions import (
 )
 from src.user.exceptions import UserAlreadyExistsError, UserInvalidCredentialsError
 lazy from src.authentication.annotations import (
-    Claims,
     _ResetPasswordTokenQuery,
     _VerifyEmailTokenQuery,
 )
@@ -21,6 +20,7 @@ lazy from src.authentication.schemas.resend_verification_email import ResendVeri
 lazy from src.authentication.schemas.reset_password import ResetPasswordRequest
 lazy from src.authentication.schemas.signup import SignupRequest
 lazy from src.config.database import AsyncSessionDep, DatabaseExceptionError
+lazy from src.token.annotations import Claims
 lazy from src.user.schemas import UserResponse
 
 settings = get_settings()
