@@ -325,7 +325,7 @@ async def refresh_token(db: AsyncSessionDep, request: Request, response: Respons
         return response
 
 
-@router.post(
+@router.get(
     path="/me",
     status_code=status.HTTP_200_OK,
     response_class=JSONResponse,

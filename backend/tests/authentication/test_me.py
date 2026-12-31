@@ -34,7 +34,7 @@ async def test_me_success(
     access_token = get_token_utils().generate_access_token(u_id=user.id)
 
     async_client.cookies.set(constants.ACCESS_TOKEN_COOKIE_NAME, access_token)
-    response = await async_client.post(url="/api/auth/me")
+    response = await async_client.get(url="/api/auth/me")
 
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
@@ -47,7 +47,7 @@ async def test_me_without_access_token(async_client: AsyncClient) -> None:
     """
     Tests requesting the current user without an access token returns a 401.
     """
-    response = await async_client.post(url="/api/auth/me")
+    response = await async_client.get(url="/api/auth/me")
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -57,7 +57,7 @@ async def test_me_with_invalid_access_token(async_client: AsyncClient) -> None:
     Tests requesting the current user with an invalid access token returns a 401.
     """
     async_client.cookies.set(constants.ACCESS_TOKEN_COOKIE_NAME, "invalid-access-token")
-    response = await async_client.post(url="/api/auth/me")
+    response = await async_client.get(url="/api/auth/me")
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -75,7 +75,7 @@ async def test_me_with_deleted_user(
     await db_session.flush()
 
     async_client.cookies.set(constants.ACCESS_TOKEN_COOKIE_NAME, access_token)
-    response = await async_client.post(url="/api/auth/me")
+    response = await async_client.get(url="/api/auth/me")
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -97,6 +97,6 @@ async def test_me_database_error(
     monkeypatch.setattr(UserService, "get_me", failing_get_me)
 
     async_client.cookies.set(constants.ACCESS_TOKEN_COOKIE_NAME, access_token)
-    response = await async_client.post(url="/api/auth/me")
+    response = await async_client.get(url="/api/auth/me")
 
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
