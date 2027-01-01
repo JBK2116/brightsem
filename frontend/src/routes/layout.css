@@ -38,6 +38,10 @@
 	--color-course-3: #2f6660;
 
 	--color-overlay: rgb(0 0 0 / 60%);
+
+	--color-glass: rgb(255 255 255 / 70%);
+	--color-glass-border: rgb(0 0 0 / 6%);
+	--shadow-glass: 0 4px 24px rgb(0 0 0 / 6%);
 }
 
 @theme inline {
@@ -81,6 +85,10 @@
 
 	--color-overlay: var(--color-overlay);
 
+	--color-glass: var(--color-glass);
+	--color-glass-border: var(--color-glass-border);
+	--shadow-glass: var(--shadow-glass);
+
 	/* shadcn-svelte semantic aliases */
 	--color-background: var(--color-bg);
 	--color-foreground: var(--color-text);
@@ -103,6 +111,12 @@
 }
 
 @layer base {
+	@media (prefers-reduced-motion: no-preference) {
+		html {
+			scroll-behavior: smooth;
+		}
+	}
+
 	body {
 		background-color: var(--color-bg);
 		color: var(--color-text);

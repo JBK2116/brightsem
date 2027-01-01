@@ -47,6 +47,10 @@ These are the variables to be used as tokens. DO NOT HARDCODE ANYTHING IN OTHER 
   --color-course-3: #2f6660;
 
   --color-overlay: rgb(0 0 0 / 60%);
+
+  --color-glass: rgb(255 255 255 / 70%);
+  --color-glass-border: rgb(0 0 0 / 6%);
+  --shadow-glass: 0 4px 24px rgb(0 0 0 / 6%);
 }
 ```
 
@@ -77,6 +81,9 @@ These are the variables to be used as tokens. DO NOT HARDCODE ANYTHING IN OTHER 
 | `success`              | Target secured                             |
 | `course-1` to `3`      | Decorative course card bands, never text   |
 | `overlay`              | Modal and menu scrim                       |
+| `glass`                | Floating glass pill background, over `bg` or `surface` |
+| `glass-border`         | Decorative border on glass surfaces        |
+| `shadow-glass`         | Shadow under glass surfaces                |
 
 ## Rules
 
