@@ -1,3 +1,7 @@
+<script>
+	// TODO: This page is to be implemented later.
+</script>
+
 <svelte:head>
 	<title>Privacy · BrightSem</title>
 </svelte:head>
